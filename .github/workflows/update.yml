@@ -2,7 +2,8 @@ name: עדכון בוקר
 
 on:
   schedule:
-    - cron: '40 1 * * *'   # 03:40 Israel in winter, 04:40 in summer: ready before 05:30
+    - cron: '40 1 * * *'        # early morning: ready before 05:30 Israel time
+    - cron: '*/15 4-22 * * *'   # every 15 minutes, about 06:00 to 01:00 Israel time
   workflow_dispatch:        # "Run workflow" button for a manual refresh
 
 permissions:

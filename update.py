@@ -132,7 +132,8 @@ def match(url):
     m = re.search(r'\n\d\d\.\d\d\.\d{4} / \d\d:\d\d\n', text)
     a = text.rfind('\n', 0, text.rfind('\n', 0, m.start())) if m else 0
     b = text.find('טרם התפרסמו תגובות')
-    return dict(link=url, title=title, goals=goals), text[a:b if b > 0 else None]
+    st = re.search(r'class="top-box-big-span">([^<]*)<', page)
+    return dict(link=url, title=title, goals=goals, status=st.group(1).strip() if st else ''), text[a:b if b > 0 else None]
 
 
 POS = {'שוערים': 'שוער', 'הגנה': 'הגנה', 'קישור': 'קישור', 'התקפה': 'התקפה'}
@@ -245,7 +246,10 @@ def auto_game(facts, report):
     if pos:
         story += f' מכבי חיפה במקום ה־{pos} בטבלה.'
     best = max(ratings, key=lambda r: r['r']) if ratings else None
-    return dict(for_link=facts['last']['link'], headline=headline, story=story, goals=goals,
+    final = facts['last'].get('status') == 'הסתיים'
+    if not final:
+        headline, story = '', 'המשחק עוד לא נגמר. ' + story
+    return dict(for_link=facts['last']['link'], final=final, headline=headline, story=story, goals=goals,
                 ratings_source='ציון אוטומטי: לפי תוצאה, שערים ושער נקי', mvp=best and best['n'],
                 ratings=ratings)
 
@@ -278,9 +282,12 @@ def main(out, data=None):
             old = json.load(open(data, encoding='utf-8'))
         except Exception:
             old = {}
-        game = old.get('game') if (old.get('game') or {}).get('for_link') == last['link'] else auto_game(facts, report)
+        og = old.get('game') or {}
+        # keep a game already written for this match, unless it was built while the match was still on
+        keep = og.get('for_link') == last['link'] and og.get('final', True)
+        game = og if keep else auto_game(facts, report)
         json.dump(dict(facts, game=game), open(data, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
-        print('game:', 'kept' if game is old.get('game') else 'new automatic')
+        print('game:', 'kept' if keep else 'new automatic')
 
 
 if __name__ == '__main__':
