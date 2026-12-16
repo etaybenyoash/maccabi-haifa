@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>הירוקים שלי</title>
+<meta name="claude:search" content="A Hebrew fan app for kids who follow Maccabi Haifa football. Shows the last match score with scorers and a highlights button, a rating card for every player who played, the team's top scorers and assist makers, a countdown to the next match, recent results with highlight links and the league table. Bright green-and-white scoreboard look, like a sports app made for a young fan.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Secular+One&family=Heebo:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--g:#00703c;--gd:#004d29;--gl:#2fbf71;--y:#ffd23f;--bg:light-dark(#f2f7f3,#07140d);--card:light-dark(#fff,#0f2318);--ink:light-dark(#0b1f14,#eef7f1);--mute:light-dark(#4b6356,#a6bdb0);--line:light-dark(#d6e6dc,#1f3a2b);--loss:light-dark(#c62828,#ff7a7a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 Heebo,Arial,sans-serif;overflow-x:clip}
+a{color:inherit}
+h1,h2,.sec{font-family:"Secular One",Heebo,sans-serif;font-weight:400}
+.scroll{overflow-x:auto}
+.wrap{max-width:1100px;margin:0 auto;padding-inline:max(16px,4vw)}
+button,.btn{font:inherit;font-weight:700;cursor:pointer}
+:focus-visible{outline:3px solid var(--y);outline-offset:3px}
+/* hero */
+.hero{color:#fff;background:repeating-linear-gradient(90deg,var(--g) 0 70px,#007a42 70px 140px);position:relative;overflow:hidden;padding-bottom:28px}
+.hero::after{content:"";position:absolute;inset:auto -10% -140px;height:260px;border:3px solid #ffffff30;border-radius:50%}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;padding-block:14px;position:relative;z-index:1}
+.top h1{margin:0;font-size:clamp(26px,6vw,36px);line-height:1.05;display:flex;align-items:center;gap:10px}
+.top h1 svg{width:38px;height:38px;flex:none}
+.upd{font-size:13px;opacity:.85;text-align:start}
+.board{position:relative;z-index:1;background:#03301a;border:3px solid #ffffff2a;border-radius:22px;padding:18px 14px 20px;margin-top:6px;box-shadow:0 14px 0 -6px #0003}
+.when{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;font-size:14px;opacity:.9;text-align:center}
+.badge{display:inline-block;font-family:"Secular One",sans-serif;font-size:clamp(22px,5vw,30px);padding:2px 18px;border-radius:99px;background:var(--y);color:#1b1300;margin:10px auto 4px;transform:rotate(-2deg)}
+.badge.L{background:#fff;color:#a01818}.badge.D{background:#fff;color:#333}
+.res{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:10px;text-align:center}
+.tm{font-weight:900;font-size:clamp(17px,4.4vw,24px);line-height:1.15}
+.tm small{display:block;font-weight:500;font-size:13px;opacity:.8}
+.sc{font-family:"Secular One",sans-serif;font-size:clamp(64px,19vw,124px);line-height:.95;direction:ltr;letter-spacing:2px;text-shadow:0 5px 0 #0005}
+.sc i{font-style:normal;opacity:.6;padding-inline:4px}
+.me{color:var(--y)}
+.goals{list-style:none;padding:0;margin:14px 0 0;display:flex;flex-direction:column;align-items:center;gap:6px}
+.goals li{display:flex;gap:8px;align-items:center;font-size:17px;font-weight:700}
+.goals li small{font-weight:400;opacity:.8}
+.goals svg{width:20px;height:20px;flex:none}
+.story{max-width:62ch;margin:14px auto 0;text-align:center;font-size:16px;opacity:.95}
+.btns{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:16px}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:48px;padding:10px 20px;border-radius:14px;text-decoration:none;background:var(--y);color:#1b1300;border:0;font-size:18px;box-shadow:0 4px 0 #b08a00}
+.btn svg{width:22px;height:22px}
+.btn.w{background:#fff;color:var(--gd);box-shadow:0 4px 0 #0004}
+.btn:active{transform:translateY(3px);box-shadow:none}
+.nextbar{position:relative;z-index:1;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-top:16px;background:#fff;color:var(--gd);border-radius:18px;padding:12px 16px}
+.nextbar b{font-size:18px}
+.cd{display:flex;gap:6px;direction:rtl}
+.cd div{background:var(--g);color:#fff;border-radius:10px;padding:4px 10px;text-align:center;min-width:56px}
+.cd b{display:block;font-family:"Secular One",sans-serif;font-size:24px;line-height:1.1;color:#fff}
+.cd span{font-size:12px}
+/* sections */
+nav.jump{display:flex;gap:6px;overflow-x:auto;padding-block:12px;position:sticky;top:0;z-index:5;background:var(--bg)}
+nav.jump a{flex:none;text-decoration:none;font-weight:700;padding:8px 14px;border-radius:99px;background:var(--card);border:2px solid var(--line);min-height:44px;display:flex;align-items:center}
+section{padding-block:10px 18px}
+h2{font-size:clamp(26px,6vw,36px);line-height:1.05;margin:16px 0 4px}
+.sub{color:var(--mute);margin:0 0 14px;font-size:15px}
+/* mvp + ratings */
+.mvp{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;align-items:center;background:linear-gradient(135deg,var(--y),#ffe98a);color:#1b1300;border-radius:22px;padding:14px 18px;margin-bottom:14px}
+.mvp .k{font-size:14px;font-weight:700}
+.mvp b{display:block;font-size:clamp(22px,5vw,30px);font-family:"Secular One",sans-serif;line-height:1.1}
+.mvp p{margin:2px 0 0;font-size:15px}
+.shirt{width:64px;height:64px;flex:none}
+.shirt text{font:700 22px "Secular One",sans-serif}
+.ring{width:66px;height:66px;border-radius:50%;display:grid;place-items:center;font:28px "Secular One",sans-serif;background:#1b1300;color:var(--y)}
+.seg{display:inline-flex;background:var(--card);border:2px solid var(--line);border-radius:14px;padding:3px;margin-bottom:12px}
+.seg button{border:0;background:none;color:var(--ink);min-height:42px;padding:6px 16px;border-radius:10px;font-size:16px}
+.seg button[aria-pressed=true]{background:var(--g);color:#fff}
+.cards{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr))}
+.pc{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;background:var(--card);border:2px solid var(--line);border-radius:18px;padding:10px 12px}
+.pc .shirt{width:48px;height:48px}
+.pc b{display:block;font-size:17px;line-height:1.2}
+.pc small{display:block;color:var(--mute);font-size:13px;line-height:1.35}
+.rt{width:50px;height:50px;border-radius:14px;display:grid;place-items:center;font:22px "Secular One",sans-serif;color:#fff}
+.r8{background:#d99a00}.r7{background:var(--g)}.r6{background:#4f9a6f}.r5{background:#8a8f8c}
+.src{font-size:13px;color:var(--mute);margin-top:10px}
+/* kings */
+.kings{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}
+.king{background:var(--card);border:2px solid var(--line);border-radius:22px;padding:16px;overflow:hidden}
+.king h3{margin:0 0 10px;font:24px "Secular One",sans-serif;display:flex;align-items:center;gap:8px}
+.king h3 svg{width:28px;height:28px}
+.crown{display:flex;align-items:center;gap:12px;background:var(--g);color:#fff;border-radius:16px;padding:12px 14px;margin-bottom:10px}
+.crown b{font:clamp(22px,5vw,28px) "Secular One",sans-serif;line-height:1.1}
+.crown .n{margin-inline-start:auto;font:44px "Secular One",sans-serif;line-height:1;color:var(--y)}
+.crown .n small{font:15px Heebo,sans-serif;color:#fff;display:block;text-align:center}
+.bar{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) 2ch;gap:10px;align-items:center;padding:5px 0;font-size:16px}
+.bar i{display:block;height:14px;border-radius:7px;background:var(--gl)}
+.bar b{text-align:center}
+/* next & recent */
+.games{display:grid;gap:10px}
+.gm{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;background:var(--card);border:2px solid var(--line);border-radius:18px;padding:10px 12px}
+.wl{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;font:20px "Secular One",sans-serif;color:#fff}
+.W{background:var(--g)}.L{background:var(--loss)}.D{background:#8a8f8c}.N{background:var(--card);color:var(--g);border:2px dashed var(--g)}
+.gm b{display:block}
+.gm small{color:var(--mute);font-size:14px}
+.gm .sc2{font:22px "Secular One",sans-serif;direction:ltr;display:inline-block}
+.yt{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:6px 12px;border-radius:12px;background:#e62117;color:#fff;text-decoration:none;font-weight:700;font-size:15px}
+.yt svg{width:18px;height:18px}
+.form{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}
+/* table */
+table{width:100%;border-collapse:collapse;background:var(--card);border-radius:18px;overflow:hidden;font-size:16px}
+th{font-weight:500;color:var(--mute);font-size:14px;padding:10px 8px;text-align:center}
+td{padding:9px 8px;text-align:center;border-top:1px solid var(--line)}
+td:nth-child(2),th:nth-child(2){text-align:start}
+tr.us td{background:var(--g);color:#fff;font-weight:900}
+tr.us td:first-child{border-radius:0}
+td.pts{font-weight:900;font-size:18px}
+.posn{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:8px;font-weight:700}
+footer{margin-top:20px;background:var(--gd);color:#fff;padding-block:22px 40px}
+footer .wrap{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center}
+footer p{margin:0;font-size:14px;opacity:.9}
+.err{padding:40px 0;text-align:center}
+@media(prefers-reduced-motion:no-preference){.badge{animation:pop .5s cubic-bezier(.3,1.6,.5,1) both}@keyframes pop{from{transform:scale(.4) rotate(-2deg)}}}
+</style>
+</head>
+<body>
+<header class="hero">
+ <div class="wrap">
+  <div class="top">
+   <h1><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 2 36 8v12c0 9-7 15-16 18C11 35 4 29 4 20V8z" fill="#fff"/><path d="M20 6 32 10.5V20c0 7-5 11.5-12 14-7-2.5-12-7-12-14v-9.5z" fill="#00703c"/><path d="M14 12h4l2 6 2-6h4v14h-3v-8l-2 6h-2l-2-6v8h-3z" fill="#fff"/></svg>הירוקים שלי</h1>
+   <div class="upd" id="upd">טוען…</div>
+  </div>
+  <div id="hero"></div>
+ </div>
+</header>
+<main class="wrap">
+ <nav class="jump" aria-label="קפיצה לחלקים"><a href="#ratings">ציונים</a><a href="#kings">מלכי העונה</a><a href="#games">משחקים</a><a href="#table">טבלה</a></nav>
+ <section id="ratings"></section>
+ <section id="kings"></section>
+ <section id="games"></section>
+ <section id="table"></section>
+</main>
+<footer><div class="wrap"><p id="foot">הנתונים מתעדכנים כל בוקר ב־5:30 · מקור: וואלה ספורט</p><button class="btn w" id="refresh" type="button">רענון</button></div></footer>
+<script>
+{
+const ME='מכבי חיפה';
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const TZ='Asia/Jerusalem';
+const fmt=(d,o)=>new Intl.DateTimeFormat('he-IL',{timeZone:TZ,...o}).format(new Date(d));
+const dayLong=d=>fmt(d,{weekday:'long',day:'numeric',month:'numeric'});
+const BALL='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.5" fill="#fff" stroke="#111" stroke-width="1.5"/><path d="M12 7.2l4 2.9-1.5 4.7h-5L8 10.1z" fill="#111"/><path d="M12 7.2V2.5M16 10.1l4.3-1.6M14.5 14.8l2.7 3.9M9.5 14.8l-2.7 3.9M8 10.1 3.7 8.5" stroke="#111" stroke-width="1.3"/></svg>';
+const PLAY='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="currentColor" opacity=".18"/><path d="M9.5 7.5v9l7-4.5z" fill="currentColor"/></svg>';
+const BOOT='<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 9h8l2 8c3 0 9 1 12 4v4H5z" fill="var(--g)"/><path d="M5 25h22" stroke="var(--ink)" stroke-width="2"/><circle cx="25" cy="10" r="5" fill="#fff" stroke="var(--ink)" stroke-width="1.5"/></svg>';
+const shirt=(n,c='#00703c',t='#fff')=>`<svg class="shirt" viewBox="0 0 64 64" aria-hidden="true"><path d="M22 6h20l14 8-6 12-6-3v35H20V23l-6 3-6-12z" fill="${c}" stroke="#0003" stroke-width="1.5"/><path d="M26 6q6 6 12 0" fill="none" stroke="${t}" stroke-width="2"/><text x="32" y="44" text-anchor="middle" fill="${t}">${esc(n)}</text></svg>`;
+let D=null,view='start',timer=null;
+
+const played=()=>D.fixtures.filter(f=>'hg' in f);
+const upcoming=()=>D.fixtures.filter(f=>!('hg' in f));
+function side(f){const home=f.home===ME;return{home,us:home?f.hg:f.ag,them:home?f.ag:f.hg,opp:home?f.away:f.home}}
+const wdl=f=>{const s=side(f);return s.us>s.them?'W':s.us<s.them?'L':'D'};
+const WDL={W:'ניצחון!',L:'הפסד',D:'תיקו'};
+const short={W:'נ',L:'ה',D:'ת'};
+const yt=f=>'https://www.youtube.com/results?search_query='+encodeURIComponent(`תקציר ${f.home} ${f.away} ${f.date.replaceAll('/','.')}`);
+
+function hero(){
+  const f=played().at(-1),s=side(f),r=wdl(f),g=D.game||{},n=upcoming()[0];
+  const goals=(g.goals&&g.goals.length?g.goals:(D.last?.goals?.[ME]||[]).map(x=>({min:x.match(/\d+/)?.[0]||'',name:x.replace(/\(.*?\)\s*/,'')})));
+  return `<div class="board">
+   <div class="when"><span>${esc(f.round)}</span>·<span>${esc(dayLong(f.iso))}</span>·<span>${esc(f.venue||'')}</span></div>
+   <div style="text-align:center"><span class="badge ${r}">${esc(g.headline&&r==='W'?g.headline:WDL[r])}</span></div>
+   <div class="res"><div class="tm ${f.home===ME?'me':''}">${esc(f.home)}<small>בית</small></div>
+   <div class="sc">${esc(f.ag)}<i>:</i>${esc(f.hg)}</div>
+   <div class="tm ${f.away===ME?'me':''}">${esc(f.away)}<small>חוץ</small></div></div>
+   ${goals.length?`<ul class="goals">${goals.map(x=>`<li>${BALL}<span>${esc(x.name)} <small>דקה <bdi dir="ltr">${esc(x.min)}</bdi>${x.assist?' · בישל '+esc(x.assist):''}</small></span></li>`).join('')}</ul>`:''}
+   ${g.story?`<p class="story">${esc(g.story)}</p>`:''}
+   <div class="btns"><a class="btn" href="${esc(yt(f))}" target="_blank" rel="noopener">${PLAY}צפו בתקציר</a>${f.link?`<a class="btn w" href="${esc(f.link)}" target="_blank" rel="noopener">כל הסיפור בוואלה</a>`:''}</div>
+  </div>
+  ${n?`<div class="nextbar"><div><small>המשחק הבא</small><br><b>${esc(n.home===ME?'נגד '+n.away+' בבית':'נגד '+n.home+' בחוץ')}</b><br><small>${esc(dayLong(n.iso))} · ${esc(n.time)}</small></div><div class="cd" id="cd" aria-live="off"></div></div>`:''}`;
+}
+function tick(){
+  const el=document.getElementById('cd'),n=upcoming()[0];if(!el||!n)return;
+  let m=Math.max(0,Math.floor((new Date(n.iso)-Date.now())/60000));
+  const d=Math.floor(m/1440),h=Math.floor(m%1440/60);m%=60;
+  el.innerHTML=[[d,'ימים'],[h,'שעות'],[m,'דקות']].map(([v,l])=>`<div><b>${v}</b><span>${l}</span></div>`).join('');
+}
+function ratings(){
+  const g=D.game;if(!g||!g.ratings?.length)return `<h2>ציונים</h2><p class="sub">הציונים למשחק האחרון עוד לא מוכנים. הם יופיעו מחר בבוקר.</p>`;
+  const f=played().at(-1),best=g.ratings.reduce((a,b)=>b.r>a.r?b:a);
+  const list=g.ratings.filter(p=>view==='start'?!p.sub:p.sub);
+  const cls=r=>r>=8?'r8':r>=7?'r7':r>=6?'r6':'r5';
+  return `<h2>ציונים למשחק</h2><p class="sub">${esc(f.home)} נגד ${esc(f.away)} · כל שחקן קיבל ציון מ־1 עד 10</p>
+  <div class="mvp">${shirt(best.n,'#1b1300','#ffd23f')}<div><span class="k">השחקן של המשחק</span><b>${esc(best.name)}</b><p>${esc(best.note)}</p></div><div class="ring">${esc(best.r)}</div></div>
+  <div class="seg" role="group" aria-label="הרכב"><button type="button" data-v="start" aria-pressed="${view==='start'}">הרכב פותח</button><button type="button" data-v="sub" aria-pressed="${view==='sub'}">מחליפים</button></div>
+  <div class="cards">${[...list].sort((a,b)=>b.r-a.r).map(p=>`<div class="pc">${shirt(p.n)}<div><b>${esc(p.name)}</b><small>${esc(p.pos)}${p.sub?' · נכנס בדקה '+esc(p.sub):''}</small><small>${esc(p.note)}</small></div><div class="rt ${cls(p.r)}">${esc(p.r)}</div></div>`).join('')}</div>
+  <p class="src">${esc(g.ratings_source||'')}</p>`;
+}
+function king(title,icon,rows,unit){
+  if(!rows?.length)return '';
+  const top=rows[0].v,leaders=rows.filter(r=>r.v===top),mx=top||1;
+  return `<div class="king"><h3>${icon}${esc(title)}</h3>
+  <div class="crown"><div><small>${leaders.length>1?'שווים במקום הראשון':'במקום הראשון'}</small><br><b>${leaders.map(r=>esc(r.name)).join(' ו')}</b></div><div class="n">${esc(top)}<small>${esc(unit)}</small></div></div>
+  ${rows.slice(leaders.length,8).map(r=>`<div class="bar"><span>${esc(r.name)}</span><i style="width:${r.v/mx*100}%"></i><b>${esc(r.v)}</b></div>`).join('')}</div>`;
+}
+function kings(){
+  const s=D.stats||{};
+  return `<h2>מלכי העונה</h2><p class="sub">מי הבקיע ומי בישל הכי הרבה במכבי חיפה בליגה</p>
+  <div class="kings">${king('מלך השערים',BALL,s.goals,'שערים')}${king('מלך הבישולים',BOOT,s.assists,'בישולים')}</div>`;
+}
+function games(){
+  const p=played(),last=p.slice(-6).reverse(),nx=upcoming().slice(0,3);
+  return `<h2>משחקים</h2><p class="sub">הכושר ב־5 המשחקים האחרונים (מהחדש לישן)</p>
+  <div class="form">${p.slice(-5).reverse().map(f=>{const r=wdl(f);return `<span class="wl ${r}" title="${esc(WDL[r])}">${short[r]}</span>`}).join('')}</div>
+  <div class="games">${nx.map(f=>{const s=side(f);return `<div class="gm"><span class="wl N">${s.home?'ב':'ח'}</span><div><b>${esc(s.home?'נגד '+s.opp+' בבית':'נגד '+s.opp+' בחוץ')}</b><small>${esc(dayLong(f.iso))} · ${esc(f.time)} · ${esc(f.round)}</small></div><span></span></div>`}).join('')}
+  ${last.map(f=>{const s=side(f),r=wdl(f);return `<div class="gm"><span class="wl ${r}">${short[r]}</span><div><b>${esc(s.home?'נגד '+s.opp+' בבית':'נגד '+s.opp+' בחוץ')} <span class="sc2">${esc(s.them)}:${esc(s.us)}</span></b><small>${esc(dayLong(f.iso))} · ${esc(f.round)}</small></div><a class="yt" href="${esc(yt(f))}" target="_blank" rel="noopener">${PLAY}תקציר</a></div>`}).join('')}</div>`;
+}
+function table(){
+  const t=D.table||[];
+  return `<h2>הטבלה</h2><p class="sub">ליגת העל · אחרי ${esc(t[0]?.p)} משחקים</p>
+  <div class="scroll"><table><thead><tr><th>#</th><th>קבוצה</th><th>משחקים</th><th>הפרש</th><th>נקודות</th></tr></thead><tbody>${t.map(r=>`<tr class="${r.team===ME?'us':''}"><td><span class="posn">${esc(r.pos)}</span></td><td>${esc(r.team)}</td><td>${esc(r.p)}</td><td><bdi dir="ltr">${r.gf-r.ga>0?'+':''}${esc(r.gf-r.ga)}</bdi></td><td class="pts">${esc(r.pts)}</td></tr>`).join('')}</tbody></table></div>
+  ${(D.table_notes||[]).map(n=>`<p class="src">${esc(n)}</p>`).join('')}`;
+}
+function render(){
+  try{
+    document.getElementById('hero').innerHTML=hero();
+    for(const [id,fn] of [['ratings',ratings],['kings',kings],['games',games],['table',table]])document.getElementById(id).innerHTML=fn();
+    tick();clearInterval(timer);timer=setInterval(tick,30000);
+  }catch(e){document.getElementById('hero').innerHTML=`<p class="err">משהו השתבש: ${esc(e.message)}</p>`}
+}
+document.getElementById('ratings').addEventListener('click',e=>{const b=e.target.closest('button[data-v]');if(b){view=b.dataset.v;render()}});
+async function load(){
+  const u=document.getElementById('upd');u.textContent='טוען…';
+  try{
+    const r=await fetch('data.json?t='+Date.now());if(!r.ok)throw new Error(r.status);
+    D=await r.json();
+    u.textContent='עודכן '+fmt(D.updated,{weekday:'long',hour:'2-digit',minute:'2-digit'});
+    render();
+  }catch(e){u.textContent='לא הצלחתי לטעון. נסו ללחוץ על רענון.'}
+}
+document.getElementById('refresh').addEventListener('click',load);
+load();
+}
+</script>
+</body>
+</html>
