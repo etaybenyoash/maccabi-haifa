@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""Collects Maccabi Haifa facts from Walla Sport into facts.json.
+"""Collects Maccabi Haifa facts from Walla Sport.
 
-Usage: python3 -I update.py OUT_DIR
-Writes OUT_DIR/facts.json (everything a page needs except the player ratings,
-which the morning task writes from the match report) and OUT_DIR/match.txt
-(the last match report as plain text, for reading).
+Usage:
+  python3 -I update.py OUT_DIR            writes OUT_DIR/facts.json and OUT_DIR/match.txt
+  python3 -I update.py OUT_DIR data.json  also rewrites data.json for the app: fresh facts,
+      plus the "game" section. When the last match is the one already in data.json, its
+      "game" (which may hold hand-written ratings) is kept. For a new match an automatic
+      "game" is built from the report: scorers, line-up and simple ratings.
 """
 import html, json, re, sys, urllib.request, datetime
 
@@ -133,7 +135,122 @@ def match(url):
     return dict(link=url, title=title, goals=goals), text[a:b if b > 0 else None]
 
 
-def main(out):
+POS = {'שוערים': 'שוער', 'הגנה': 'הגנה', 'קישור': 'קישור', 'התקפה': 'התקפה'}
+NUMS = ['', 'ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שביעי', 'שמיני', 'תשיעי', 'עשירי']
+
+
+def who(short, squad):
+    """Full squad name for a short name like 'ע. ניראון' or 'ברוניניו'."""
+    last = short.split('.')[-1].strip()
+    for pos, names in squad.items():
+        for n in names:
+            n = n.strip()
+            if n == last or n.endswith(' ' + last) or n.split(' ')[-1] == last:
+                return n, POS.get(pos, '')
+    return last, ''
+
+
+def lineup(lines):
+    """Starting XI and used subs of TEAM, as [(shirt, short name)], from the report's line-ups."""
+    try:
+        i = next(k for k in range(len(lines) - 1) if lines[k] == TEAM and lines[k + 1].startswith('מאמן'))
+    except StopIteration:
+        return [], []
+    k = lines.index('מערך המשחק', i) + 2
+    start, bench, cur = [], [], None
+    cur = start
+    while k + 1 < len(lines):
+        x = lines[k]
+        if x.startswith('ספסל'):
+            cur = bench
+            k += 1
+            continue
+        if not x.isdigit():
+            break
+        cur.append((int(x), lines[k + 1]))
+        k += 2
+    return start, bench
+
+
+def sub_minute(lines, surname):
+    for k, x in enumerate(lines):
+        if surname in x and any(w in x for w in ('נכנס', 'הכניס', 'החליף', 'במקום')):
+            if x.find(surname) < x.find('במקום') or 'במקום' not in x or 'הכניס' in x:
+                for j in range(k - 1, max(k - 4, -1), -1):
+                    if lines[j].isdigit():
+                        return int(lines[j])
+    return None
+
+
+def auto_game(facts, report):
+    f = [x for x in facts['fixtures'] if 'hg' in x][-1]
+    home = f['home'] == TEAM
+    us, them = (f['hg'], f['ag']) if home else (f['ag'], f['hg'])
+    opp = f['away'] if home else f['home']
+    res = 'W' if us > them else 'L' if us < them else 'D'
+    lines = [x.strip() for x in report.split('\n') if x.strip()]
+    sq = facts.get('squad', {})
+    goals = []
+    for g in (facts.get('last') or {}).get('goals', {}).get(TEAM, []):
+        m = re.match(r'\((\d+)\)\s*(.+)', g)
+        if m:
+            goals.append(dict(min=m.group(1), name=who(m.group(2), sq)[0], assist=''))
+    scored = {}
+    for g in goals:
+        scored[g['name']] = scored.get(g['name'], 0) + 1
+    start, bench = lineup(lines)
+    ratings = []
+    for shirt, short in start + bench:
+        name, pos = who(short, sq)
+        r = 6 + {'W': .5, 'D': 0, 'L': -.5}[res]
+        why = []
+        if scored.get(name):
+            r += 1.5 * scored[name]
+            why.append('כבש' if scored[name] == 1 else f'כבש {scored[name]} שערים')
+        if pos == 'שוער':
+            if them == 0:
+                r += 1.5
+                why.append('שמר על שער נקי')
+            elif them >= 3:
+                r -= 1
+                why.append(f'ספג {them}')
+        elif pos == 'הגנה' and them == 0:
+            r += .5
+            why.append('חלק מהגנה ששמרה על שער נקי')
+        e = dict(n=shirt, name=name, pos=pos or 'שחקן', r=max(4, min(10, round(r * 2) / 2)))
+        if (shirt, short) in bench:
+            e['pos'] = 'מחליף'
+            mnt = sub_minute(lines, short.split('.')[-1].strip())
+            if mnt and mnt >= 80:
+                continue  # too few minutes to rate
+            if mnt:
+                e['sub'] = mnt
+        e['note'] = ' ו'.join(why) if why else {'W': 'שיחק בניצחון', 'D': 'שיחק בתיקו', 'L': 'שיחק בהפסד'}[res]
+        ratings.append(e)
+    streak = 0
+    for x in reversed([x for x in facts['fixtures'] if 'hg' in x]):
+        h = x['home'] == TEAM
+        if (x['hg'] if h else x['ag']) > (x['ag'] if h else x['hg']):
+            streak += 1
+        else:
+            break
+    headline = (f'ניצחון {NUMS[streak]} ברצף!' if 2 <= streak < len(NUMS) else 'ניצחון!') if res == 'W' else ''
+    verb = {'W': 'ניצחה', 'D': 'סיימה בתיקו', 'L': 'הפסידה'}[res]
+    sc = f'{min(us, them)}:{max(us, them)}' if res != 'D' else f'{us}:{them}'
+    prep = {'W': 'את', 'D': 'מול', 'L': 'ל'}[res]
+    story = f'מכבי חיפה {verb} {sc} {prep}{"" if prep == "ל" else " "}{opp}{" בבית" if home else " בחוץ"}.'
+    if goals:
+        story += ' כבשו: ' + ', '.join(f'{g["name"]} (דקה {g["min"]})' for g in goals) + '.'
+    pos = next((r['pos'] for r in facts['table'] if r['team'] == TEAM), None)
+    if pos:
+        story += f' מכבי חיפה במקום ה־{pos} בטבלה.'
+    best = max(ratings, key=lambda r: r['r']) if ratings else None
+    return dict(for_link=facts['last']['link'], headline=headline, story=story, goals=goals,
+                ratings_source='ציון אוטומטי: לפי תוצאה, שערים ושער נקי', mvp=best and best['n'],
+                ratings=ratings)
+
+
+def main(out, data=None):
     page = get(f'/team/{TEAM_ID}/{LEAGUE}')
     tok = tokens(page)
     rows, notes = table(tok)
@@ -154,7 +271,17 @@ def main(out):
     json.dump(facts, open(f'{out}/facts.json', 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
     open(f'{out}/match.txt', 'w', encoding='utf-8').write(report)
     print(f'table {len(rows)} rows, fixtures {len(fx)} ({len(played)} played), last: {last and last["title"]}')
+    if data:
+        if len(rows) != 14 or not played or not last:
+            sys.exit('facts look wrong, data.json not changed')
+        try:
+            old = json.load(open(data, encoding='utf-8'))
+        except Exception:
+            old = {}
+        game = old.get('game') if (old.get('game') or {}).get('for_link') == last['link'] else auto_game(facts, report)
+        json.dump(dict(facts, game=game), open(data, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+        print('game:', 'kept' if game is old.get('game') else 'new automatic')
 
 
 if __name__ == '__main__':
-    main(sys.argv[1] if len(sys.argv) > 1 else '.')
+    main(sys.argv[1] if len(sys.argv) > 1 else '.', sys.argv[2] if len(sys.argv) > 2 else None)
