@@ -21,10 +21,18 @@ button,.btn{font:inherit;font-weight:700;cursor:pointer}
 /* hero */
 .hero{color:#fff;background:repeating-linear-gradient(90deg,var(--g) 0 70px,#007a42 70px 140px);position:relative;overflow:hidden;padding-bottom:28px}
 .hero::after{content:"";position:absolute;inset:auto -10% -140px;height:260px;border:3px solid #ffffff30;border-radius:50%}
-.top{display:flex;justify-content:space-between;align-items:center;gap:12px;padding-block:14px;position:relative;z-index:1}
-.top h1{margin:0;font-size:clamp(26px,6vw,36px);line-height:1.05;display:flex;align-items:center;gap:10px}
+.top{display:flex;flex-wrap:nowrap;justify-content:space-between;align-items:center;gap:12px;padding-block:14px;position:relative;z-index:1}
+.top h1{margin:0;font-size:clamp(22px,6vw,36px);line-height:1.05;display:flex;align-items:center;gap:8px;white-space:nowrap}
 .top h1 svg{width:38px;height:38px;flex:none}
-.upd{font-size:13px;opacity:.85;text-align:start}
+.stat{display:flex;align-items:center;gap:8px}
+.upd{font-size:13px;line-height:1.35;opacity:.9;text-align:start}
+.upd span{display:block}
+#refresh{flex:none;width:44px;height:44px;border-radius:50%;border:2px solid #ffffff80;background:#ffffff1f;color:#fff;display:grid;place-items:center;padding:0}
+#refresh svg{width:22px;height:22px}
+#refresh:hover{background:#ffffff38}
+#refresh.spin svg{animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(-360deg)}}
+@media(prefers-reduced-motion:reduce){#refresh.spin svg{animation:none;opacity:.5}}
 .board{position:relative;z-index:1;background:#03301a;border:3px solid #ffffff2a;border-radius:22px;padding:18px 14px 20px;margin-top:6px;box-shadow:0 14px 0 -6px #0003}
 .when{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;font-size:14px;opacity:.9;text-align:center}
 .badge{display:inline-block;font-family:"Secular One",sans-serif;font-size:clamp(22px,5vw,30px);padding:2px 18px;border-radius:99px;background:var(--y);color:#1b1300;margin:10px auto 4px;transform:rotate(-2deg)}
@@ -120,7 +128,7 @@ footer p{margin:0;font-size:14px;opacity:.9}
  <div class="wrap">
   <div class="top">
    <h1><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 2 36 8v12c0 9-7 15-16 18C11 35 4 29 4 20V8z" fill="#fff"/><path d="M20 6 32 10.5V20c0 7-5 11.5-12 14-7-2.5-12-7-12-14v-9.5z" fill="#00703c"/><path d="M14 12h4l2 6 2-6h4v14h-3v-8l-2 6h-2l-2-6v8h-3z" fill="#fff"/></svg>הירוקים שלי</h1>
-   <div class="upd" id="upd">טוען…</div>
+   <div class="stat"><div class="upd" id="upd" aria-live="polite">טוען…</div><button id="refresh" type="button" aria-label="רענון" title="רענון"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M20.5 3.5v5h-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
   </div>
   <div id="hero"></div>
  </div>
@@ -132,7 +140,7 @@ footer p{margin:0;font-size:14px;opacity:.9}
  <section id="games"></section>
  <section id="table"></section>
 </main>
-<footer><div class="wrap"><p id="foot">הנתונים מתעדכנים כל בוקר ב־5:30 · מקור: וואלה ספורט</p><button class="btn w" id="refresh" type="button">רענון</button></div></footer>
+<footer><div class="wrap"><p id="foot">הנתונים מתעדכנים כל בוקר לפני 5:30 · מקור: וואלה ספורט</p></div></footer>
 <script>
 {
 const ME='מכבי חיפה';
@@ -220,13 +228,17 @@ function render(){
 }
 document.getElementById('ratings').addEventListener('click',e=>{const b=e.target.closest('button[data-v]');if(b){view=b.dataset.v;render()}});
 async function load(){
-  const u=document.getElementById('upd');u.textContent='טוען…';
+  const u=document.getElementById('upd'),b=document.getElementById('refresh');
+  b.classList.add('spin');b.disabled=true;
+  const t0=Date.now();
   try{
-    const r=await fetch('data.json?t='+Date.now());if(!r.ok)throw new Error(r.status);
+    const r=await fetch('data.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error(r.status);
     D=await r.json();
-    u.textContent='עודכן '+fmt(D.updated,{weekday:'long',hour:'2-digit',minute:'2-digit'});
     render();
-  }catch(e){u.textContent='לא הצלחתי לטעון. נסו ללחוץ על רענון.'}
+    const now=fmt(Date.now(),{hour:'2-digit',minute:'2-digit'});
+    u.innerHTML=`<span>עודכן ${esc(fmt(D.updated,{weekday:'short'}))} ${esc(fmt(D.updated,{hour:'2-digit',minute:'2-digit'}))}</span><span>רוענן ${esc(now)}</span>`;
+  }catch(e){u.textContent='לא הצלחתי לטעון. נסו שוב.'}
+  setTimeout(()=>{b.classList.remove('spin');b.disabled=false},Math.max(0,600-(Date.now()-t0)));
 }
 document.getElementById('refresh').addEventListener('click',load);
 load();
