@@ -267,7 +267,7 @@ async function load(){
 }
 document.getElementById('refresh').addEventListener('click',load);
 // simple password, asked once per device; not real security (the repo is public)
-const PASS='3b1fba0616142d348bd8a977e3aa3d65dab82a5ac11ed16d4e22ff5460458d4f';
+const PASS='58151896c3b7966d52459d3038b75cf43c13872815bcf80b3ef972cc40d252cc';
 const KEY='mh-pass';
 const sha=async t=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t)))].map(b=>b.toString(16).padStart(2,'0')).join('');
 let saved=null;try{saved=localStorage.getItem(KEY)}catch(e){}
