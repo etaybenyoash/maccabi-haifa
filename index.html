@@ -101,7 +101,7 @@ h2{font-size:clamp(26px,6vw,36px);line-height:1.05;margin:16px 0 4px}
 .crown b{font:clamp(22px,5vw,28px) "Secular One",sans-serif;line-height:1.1}
 .crown .n{margin-inline-start:auto;font:44px "Secular One",sans-serif;line-height:1;color:var(--y)}
 .crown .n small{font:15px Heebo,sans-serif;color:#fff;display:block;text-align:center}
-.bar{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) 2ch;gap:10px;align-items:center;padding:5px 0;font-size:16px}
+.bar{display:grid;grid-template-columns:2.4ch minmax(0,9em) minmax(0,1fr) 2ch;gap:10px;align-items:center;padding:5px 0;font-size:16px}
 .bar i{display:block;height:14px;border-radius:7px;background:var(--gl)}
 .bar small{display:block;color:var(--mute);font-size:13px;line-height:1.2}
 .bar.hf span{color:var(--g);font-weight:900}.bar.hf i{background:var(--g)}
@@ -117,7 +117,9 @@ h2{font-size:clamp(26px,6vw,36px);line-height:1.05;margin:16px 0 4px}
 .trow.hf{color:var(--g);font-weight:900}
 .trow:first-of-type b{color:var(--g)}
 .gap{text-align:center;color:var(--mute);font-weight:900;letter-spacing:4px;padding:2px 0;line-height:1}
-.bar .rk{color:var(--g);font-weight:900}
+.bar .rk{color:var(--mute);font-weight:700;text-align:center}
+.bar.hf .rk{color:var(--g);font-weight:900}
+.crown b .us{color:var(--y)}
 .bar b{text-align:center}
 /* next & recent */
 .games{display:grid;gap:10px}
@@ -235,7 +237,7 @@ function king(title,icon,rows,unit){
   const top=rows[0].v,leaders=rows.filter(r=>r.v===top),mx=top||1;
   return `<div class="king"><h3>${icon}${esc(title)}</h3>
   <div class="crown"><div><small>${leaders.length>1?'שווים במקום הראשון':'במקום הראשון'}</small><br><b>${leaders.map(r=>esc(r.name)).join(' ו')}</b></div><div class="n">${esc(top)}<small>${esc(unit)}</small></div></div>
-  ${rows.slice(leaders.length,8).map(r=>`<div class="bar"><span>${esc(r.name)}</span><i style="width:${r.v/mx*100}%"></i><b>${esc(r.v)}</b></div>`).join('')}</div>`;
+  ${rows.slice(leaders.length,8).map(r=>`<div class="bar"><span class="rk">${rankOf(rows,r.v)}</span><span>${esc(r.name)}</span><i style="width:${r.v/mx*100}%"></i><b>${esc(r.v)}</b></div>`).join('')}</div>`;
 }
 const CARD='<svg viewBox="0 0 32 32" aria-hidden="true"><rect x="9" y="4" width="15" height="22" rx="2.5" fill="#ffd23f" stroke="#7a5d00" stroke-width="1.5" transform="rotate(10 16 15)"/></svg>';
 const STAR='<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3l3.9 8 8.8 1.2-6.4 6.1 1.6 8.7L16 22.8 8.1 27l1.6-8.7-6.4-6.1 8.8-1.2z" fill="#ffd23f" stroke="#7a5d00" stroke-width="1.3"/></svg>';
@@ -247,10 +249,10 @@ function lking(title,icon,rows,unit,extra){
   const top=rows[0].v,leaders=rows.filter(r=>r.v===top).slice(0,3),mx=top||1;
   const nm=r=>`${esc(r.name)}<small>${esc(r.team)}${extra?' · '+esc(extra(r)):''}</small>`;
   const head=`<div class="king"><h3>${icon}${esc(title)}</h3>
-  <div class="crown"><div><small>${leaders.length>1?'שווים במקום הראשון':'במקום הראשון'}</small><br><b>${leaders.map(r=>esc(r.name)).join(' ו')}</b><span class="tm2">${esc([...new Set(leaders.map(r=>r.team))].join(', '))}${extra&&leaders.length===1?' · '+esc(extra(leaders[0])):''}</span></div><div class="n">${esc(top)}<small>${esc(unit)}</small></div></div>`;
-  const shown=rows.slice(leaders.length,6),bar=(r,rk)=>`<div class="bar ${r.team===ME?'hf':''}"><span>${rk?`<span class="rk">מקום ${rk} · </span>`:''}${nm(r)}</span><i style="width:${r.v/mx*100}%"></i><b>${esc(r.v)}</b></div>`;
+  <div class="crown"><div><small>${leaders.length>1?'שווים במקום הראשון':'במקום הראשון'}</small><br><b>${leaders.map(r=>r.team===ME?`<span class="us">${esc(r.name)}</span>`:esc(r.name)).join(' ו')}</b><span class="tm2">${esc([...new Set(leaders.map(r=>r.team))].join(', '))}${extra&&leaders.length===1?' · '+esc(extra(leaders[0])):''}</span></div><div class="n">${esc(top)}<small>${esc(unit)}</small></div></div>`;
+  const shown=rows.slice(leaders.length,6),bar=r=>`<div class="bar ${r.team===ME?'hf':''}"><span class="rk">${rankOf(rows,r.v)}</span><span>${nm(r)}</span><i style="width:${r.v/mx*100}%"></i><b>${esc(r.v)}</b></div>`;
   const ours=[...leaders,...shown].some(r=>r.team===ME)?null:rows.find(r=>r.team===ME);
-  return `${head}${shown.map(r=>bar(r)).join('')}${ours?`<div class="gap">⋯</div>${bar(ours,rankOf(rows,ours.v))}`:''}</div>`;
+  return `${head}${shown.map(r=>bar(r)).join('')}${ours?`<div class="gap">⋯</div>${bar(ours)}`:''}</div>`;
 }
 function tbox(title,icon,sub,rows,lowBetter){
   const top=rows.slice(0,3),ours=top.some(r=>r.team===ME)?null:rows.find(r=>r.team===ME);
