@@ -149,11 +149,10 @@ def league(rows):
             k = (r['name'], r['team'])
             inv.setdefault(k, dict(name=r['name'], team=r['team'], g=0, a=0))
             inv[k]['g' if key == 'goals' else 'a'] += r['v']
-    out['involvement'] = sorted(({**x, 'v': x['g'] + x['a']} for x in inv.values()), key=lambda x: (-x['v'], -x['g']))[:10]
-    for key in ('goals', 'assists', 'yellow', 'red'):
-        out[key] = out[key][:10]
-    out['attack'] = sorted(({'team': r['team'], 'v': r['gf']} for r in rows), key=lambda x: -x['v'])[:3]
-    out['defence'] = sorted(({'team': r['team'], 'v': r['ga']} for r in rows), key=lambda x: x['v'])[:3]
+    # full lists, so the app can show where Maccabi Haifa's best player stands
+    out['involvement'] = sorted(({**x, 'v': x['g'] + x['a']} for x in inv.values()), key=lambda x: (-x['v'], -x['g']))
+    out['attack'] = sorted(({'team': r['team'], 'v': r['gf']} for r in rows), key=lambda x: -x['v'])
+    out['defence'] = sorted(({'team': r['team'], 'v': r['ga']} for r in rows), key=lambda x: x['v'])
     return out
 
 
