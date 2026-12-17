@@ -127,6 +127,17 @@ footer{margin-top:20px;background:var(--gd);color:#fff;padding-block:22px 40px}
 footer .wrap{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center}
 footer p{margin:0;font-size:14px;opacity:.9}
 .err{padding:40px 0;text-align:center}
+/* password gate */
+#gate{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:24px;color:#fff;background:repeating-linear-gradient(90deg,var(--g) 0 70px,#007a42 70px 140px)}
+#gate[hidden]{display:none}
+#gate form{background:#03301a;border:3px solid #ffffff2a;border-radius:22px;padding:26px 22px;width:min(100%,360px);text-align:center}
+#gate img{width:96px;height:auto;border-radius:20px}
+#gate h2{margin:10px 0 4px;font-size:30px}
+#gate p{margin:0 0 14px;opacity:.9}
+#gate input{font:inherit;font-size:24px;letter-spacing:6px;text-align:center;width:100%;min-height:52px;border-radius:14px;border:2px solid #ffffff60;background:#fff;color:#0b1f14;margin-bottom:12px}
+#gate .btn{width:100%;justify-content:center}
+#gate .bad{color:var(--y);font-weight:700;min-height:1.5em;margin:0 0 8px}
+
 @media(prefers-reduced-motion:no-preference){.badge{animation:pop .5s cubic-bezier(.3,1.6,.5,1) both}@keyframes pop{from{transform:scale(.4) rotate(-2deg)}}}
 </style>
 </head>
@@ -140,6 +151,7 @@ footer p{margin:0;font-size:14px;opacity:.9}
   <div id="hero"></div>
  </div>
 </header>
+<div id="gate" hidden><form id="gateForm" autocomplete="off"><img src="icon-192.png" alt=""><h2>הירוקים שלי</h2><p>מה הסיסמה?</p><input id="pw" type="password" inputmode="numeric" aria-label="סיסמה" required><p class="bad" id="bad" aria-live="polite"></p><button class="btn" type="submit">כניסה</button></form></div>
 <main class="wrap">
  <nav class="jump" aria-label="קפיצה לחלקים"><a href="#ratings">ציונים</a><a href="#kings">מלכי העונה</a><a href="#games">משחקים</a><a href="#table">טבלה</a></nav>
  <section id="ratings"></section>
@@ -254,7 +266,24 @@ async function load(){
   setTimeout(()=>{b.classList.remove('spin');b.disabled=false},Math.max(0,600-(Date.now()-t0)));
 }
 document.getElementById('refresh').addEventListener('click',load);
-load();
+// simple password, asked once per device; not real security (the repo is public)
+const PASS='3b1fba0616142d348bd8a977e3aa3d65dab82a5ac11ed16d4e22ff5460458d4f';
+const KEY='mh-pass';
+const sha=async t=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t)))].map(b=>b.toString(16).padStart(2,'0')).join('');
+let saved=null;try{saved=localStorage.getItem(KEY)}catch(e){}
+const gate=document.getElementById('gate');
+if(saved===PASS)load();
+else{
+  gate.hidden=false;document.getElementById('pw').focus();
+  document.getElementById('gateForm').addEventListener('submit',async e=>{
+    e.preventDefault();
+    const f=document.getElementById('pw');
+    if(await sha(f.value.trim())===PASS){
+      try{localStorage.setItem(KEY,PASS)}catch(e){}
+      gate.hidden=true;load();
+    }else{document.getElementById('bad').textContent='לא נכון, נסו שוב';f.value='';f.focus()}
+  });
+}
 }
 </script>
 </body>
