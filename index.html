@@ -266,13 +266,21 @@ async function load(){
   setTimeout(()=>{b.classList.remove('spin');b.disabled=false},Math.max(0,600-(Date.now()-t0)));
 }
 document.getElementById('refresh').addEventListener('click',load);
+// anonymous visit counting with GoatCounter (no cookies, no personal data)
+const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+function gc(path,title,event,tries=0){
+  if(window.goatcounter&&window.goatcounter.count){try{window.goatcounter.count({path,title,event})}catch(e){}}
+  else if(tries<20)setTimeout(()=>gc(path,title,event,tries+1),500);
+}
+const opened=()=>gc(standalone?'/app':'/',standalone?'פתיחה כאפליקציה מותקנת':'פתיחה בדפדפן',false);
+addEventListener('appinstalled',()=>gc('install','התקנה',true));
 // simple password, asked once per device; not real security (the repo is public)
 const PASS='58151896c3b7966d52459d3038b75cf43c13872815bcf80b3ef972cc40d252cc';
 const KEY='mh-pass';
 const sha=async t=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t)))].map(b=>b.toString(16).padStart(2,'0')).join('');
 let saved=null;try{saved=localStorage.getItem(KEY)}catch(e){}
 const gate=document.getElementById('gate');
-if(saved===PASS)load();
+if(saved===PASS){load();opened()}
 else{
   gate.hidden=false;document.getElementById('pw').focus();
   document.getElementById('gateForm').addEventListener('submit',async e=>{
@@ -280,11 +288,12 @@ else{
     const f=document.getElementById('pw');
     if(await sha(f.value.trim())===PASS){
       try{localStorage.setItem(KEY,PASS)}catch(e){}
-      gate.hidden=true;load();
+      gate.hidden=true;load();opened();gc('new-device','מכשיר חדש נכנס עם הסיסמה',true);
     }else{document.getElementById('bad').textContent='לא נכון, נסו שוב';f.value='';f.focus()}
   });
 }
 }
 </script>
+<script data-goatcounter="https://etaybenyoash.goatcounter.com/count" data-goatcounter-settings='{"no_onload":true}' async src="https://gc.zgo.at/count.js"></script>
 </body>
 </html>
