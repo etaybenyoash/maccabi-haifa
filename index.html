@@ -175,7 +175,7 @@ footer p{margin:0;font-size:14px;opacity:.9}
  <section id="league"></section>
 </main>
 <footer><div class="wrap"><p id="foot">הנתונים מתעדכנים כל בוקר לפני 5:30 · מקור: וואלה ספורט</p></div></footer>
-<script>
+<script id="app">
 {
 const ME='מכבי חיפה';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -288,7 +288,22 @@ function showAge(){
   document.getElementById('upd').innerHTML=`<span>עודכן ${esc(t)}</span>`;
 }
 setInterval(showAge,60000);
+// new version check: if the page on the server differs from the one running, load the new one
+const hash=t=>{let h=0;for(let i=0;i<t.length;i++)h=(h*31+t.charCodeAt(i))|0;return h};
+const mine=hash(document.getElementById('app').textContent);
+async function checkVersion(){
+  try{
+    const r=await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'});if(!r.ok)return false;
+    const doc=new DOMParser().parseFromString(await r.text(),'text/html');
+    const s=doc.getElementById('app');
+    if(s&&hash(s.textContent)!==mine){location.replace(location.pathname+'?v='+Date.now()+location.hash);return true}
+  }catch(e){}
+  return false;
+}
+if(/[?&]v=/.test(location.search))history.replaceState(null,'',location.pathname+location.hash);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkVersion()});
 async function load(){
+  if(await checkVersion())return;
   const u=document.getElementById('upd'),b=document.getElementById('refresh');
   b.classList.add('spin');b.disabled=true;
   const t0=Date.now();
