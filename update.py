@@ -115,6 +115,48 @@ def stat(n):
     return title, rows
 
 
+def league_stat(n, teams):
+    """A league-wide list from Walla: [{name, team, v}], best first."""
+    tok = tokens(get(f'/stats?leagueId={LEAGUE}&stat={n}'))
+    i = tok.index('קבוצה', tok.index('שחקן'))
+    title = tok[tok.index('שחקן') - 1]
+    rows, name, team = [], [], None
+    for x in tok[i + 1:]:
+        if x.startswith(title):
+            break
+        if x in teams:
+            team = x
+        elif x.isdigit() and team:
+            rows.append(dict(name=' '.join(name), team=team, v=int(x)))
+            name, team = [], None
+        else:
+            name.append(x)
+    return rows
+
+
+def league(rows):
+    """League kings: scorers, assists, goal involvement, cards, and best attack and defence."""
+    teams = [r['team'] for r in rows]
+    out = {}
+    for n, key in ((3, 'goals'), (4, 'assists'), (7, 'yellow'), (8, 'red')):
+        try:
+            out[key] = league_stat(n, teams)
+        except Exception:
+            out[key] = []
+    inv = {}
+    for key in ('goals', 'assists'):
+        for r in out[key]:
+            k = (r['name'], r['team'])
+            inv.setdefault(k, dict(name=r['name'], team=r['team'], g=0, a=0))
+            inv[k]['g' if key == 'goals' else 'a'] += r['v']
+    out['involvement'] = sorted(({**x, 'v': x['g'] + x['a']} for x in inv.values()), key=lambda x: (-x['v'], -x['g']))[:10]
+    for key in ('goals', 'assists', 'yellow', 'red'):
+        out[key] = out[key][:10]
+    out['attack'] = sorted(({'team': r['team'], 'v': r['gf']} for r in rows), key=lambda x: -x['v'])[:3]
+    out['defence'] = sorted(({'team': r['team'], 'v': r['ga']} for r in rows), key=lambda x: x['v'])[:3]
+    return out
+
+
 def match(url):
     page = get(url.replace(BASE, ''))
     # header: team names in order and their goal lists
@@ -271,7 +313,7 @@ def main(out, data=None):
     facts = dict(
         updated=datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='minutes'),
         source='וואלה ספורט', table=rows, table_notes=notes, fixtures=fx,
-        stats=stats, coach=coach, squad=sq, last=last)
+        stats=stats, coach=coach, squad=sq, last=last, league=league(rows))
     json.dump(facts, open(f'{out}/facts.json', 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
     open(f'{out}/match.txt', 'w', encoding='utf-8').write(report)
     print(f'table {len(rows)} rows, fixtures {len(fx)} ({len(played)} played), last: {last and last["title"]}')

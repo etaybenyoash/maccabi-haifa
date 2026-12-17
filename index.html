@@ -103,6 +103,19 @@ h2{font-size:clamp(26px,6vw,36px);line-height:1.05;margin:16px 0 4px}
 .crown .n small{font:15px Heebo,sans-serif;color:#fff;display:block;text-align:center}
 .bar{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) 2ch;gap:10px;align-items:center;padding:5px 0;font-size:16px}
 .bar i{display:block;height:14px;border-radius:7px;background:var(--gl)}
+.bar small{display:block;color:var(--mute);font-size:13px;line-height:1.2}
+.bar.hf span{color:var(--g);font-weight:900}.bar.hf i{background:var(--g)}
+.crown .tm2{display:block;font-size:14px;opacity:.9}
+.kings.four{grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr))}
+.teams{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));margin-top:14px}
+.tbox{background:var(--card);border:2px solid var(--line);border-radius:22px;padding:16px}
+.tbox h3{margin:0 0 4px;font:24px "Secular One",sans-serif;display:flex;align-items:center;gap:8px}
+.tbox h3 svg{width:28px;height:28px}
+.tbox p{margin:0 0 10px;color:var(--mute);font-size:14px}
+.trow{display:grid;grid-template-columns:2ch minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line);font-size:17px}
+.trow b{font:24px "Secular One",sans-serif}
+.trow.hf{color:var(--g);font-weight:900}
+.trow:first-of-type b{color:var(--g)}
 .bar b{text-align:center}
 /* next & recent */
 .games{display:grid;gap:10px}
@@ -154,11 +167,12 @@ footer p{margin:0;font-size:14px;opacity:.9}
 </header>
 <div id="gate" hidden><form id="gateForm" autocomplete="off"><img src="icon-192.png" alt=""><h2>הירוקים שלי</h2><p style="margin-top:-2px">אלון מכרמ"ס</p><p>מה הסיסמה?</p><input id="pw" type="password" inputmode="numeric" aria-label="סיסמה" required><p class="bad" id="bad" aria-live="polite"></p><button class="btn" type="submit">כניסה</button></form></div>
 <main class="wrap">
- <nav class="jump" aria-label="קפיצה לחלקים"><a href="#ratings">ציונים</a><a href="#kings">מלכי העונה</a><a href="#games">משחקים</a><a href="#table">טבלה</a></nav>
+ <nav class="jump" aria-label="קפיצה לחלקים"><a href="#ratings">ציונים</a><a href="#kings">מלכי העונה</a><a href="#games">משחקים</a><a href="#table">טבלה</a><a href="#league">מלכי הליגה</a></nav>
  <section id="ratings"></section>
  <section id="kings"></section>
  <section id="games"></section>
  <section id="table"></section>
+ <section id="league"></section>
 </main>
 <footer><div class="wrap"><p id="foot">הנתונים מתעדכנים כל בוקר לפני 5:30 · מקור: וואלה ספורט</p></div></footer>
 <script>
@@ -221,6 +235,26 @@ function king(title,icon,rows,unit){
   <div class="crown"><div><small>${leaders.length>1?'שווים במקום הראשון':'במקום הראשון'}</small><br><b>${leaders.map(r=>esc(r.name)).join(' ו')}</b></div><div class="n">${esc(top)}<small>${esc(unit)}</small></div></div>
   ${rows.slice(leaders.length,8).map(r=>`<div class="bar"><span>${esc(r.name)}</span><i style="width:${r.v/mx*100}%"></i><b>${esc(r.v)}</b></div>`).join('')}</div>`;
 }
+const CARD='<svg viewBox="0 0 32 32" aria-hidden="true"><rect x="9" y="4" width="15" height="22" rx="2.5" fill="#ffd23f" stroke="#7a5d00" stroke-width="1.5" transform="rotate(10 16 15)"/></svg>';
+const STAR='<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3l3.9 8 8.8 1.2-6.4 6.1 1.6 8.7L16 22.8 8.1 27l1.6-8.7-6.4-6.1 8.8-1.2z" fill="#ffd23f" stroke="#7a5d00" stroke-width="1.3"/></svg>';
+const SHIELD='<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3l11 4v8c0 7-5 12-11 14C10 27 5 22 5 15V7z" fill="var(--g)"/><path d="M11 16l4 4 7-8" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+function lking(title,icon,rows,unit,extra){
+  if(!rows?.length)return '';
+  const top=rows[0].v,leaders=rows.filter(r=>r.v===top).slice(0,3),mx=top||1;
+  const nm=r=>`${esc(r.name)}<small>${esc(r.team)}${extra?' · '+esc(extra(r)):''}</small>`;
+  return `<div class="king"><h3>${icon}${esc(title)}</h3>
+  <div class="crown"><div><small>${leaders.length>1?'שווים במקום הראשון':'במקום הראשון'}</small><br><b>${leaders.map(r=>esc(r.name)).join(' ו')}</b><span class="tm2">${esc([...new Set(leaders.map(r=>r.team))].join(', '))}${extra&&leaders.length===1?' · '+esc(extra(leaders[0])):''}</span></div><div class="n">${esc(top)}<small>${esc(unit)}</small></div></div>
+  ${rows.slice(leaders.length,6).map(r=>`<div class="bar ${r.team===ME?'hf':''}"><span>${nm(r)}</span><i style="width:${r.v/mx*100}%"></i><b>${esc(r.v)}</b></div>`).join('')}</div>`;
+}
+function tbox(title,icon,sub,rows,unit){
+  return `<div class="tbox"><h3>${icon}${esc(title)}</h3><p>${esc(sub)}</p>${rows.map((r,i)=>`<div class="trow ${r.team===ME?'hf':''}"><span>${i+1}</span><span>${esc(r.team)}</span><b>${esc(r.v)}</b></div>`).join('')}</div>`;
+}
+function leagueKings(){
+  const L=D.league;if(!L)return '';
+  return `<h2>מלכי הליגה</h2><p class="sub">כל ליגת העל · שחקני מכבי חיפה מסומנים בירוק</p>
+  <div class="kings four">${lking('מלך השערים',BALL,L.goals,'שערים')}${lking('מלך הבישולים',BOOT,L.assists,'בישולים')}${lking('מלך המעורבות',STAR,L.involvement,'שערים ובישולים',r=>`${r.g} שערים, ${r.a} בישולים`)}${lking('הכי הרבה צהובים',CARD,L.yellow,'צהובים')}</div>
+  <div class="teams">${tbox('ההתקפה הכי חזקה',BALL,'הקבוצות שהבקיעו הכי הרבה שערים',L.attack||[],'')}${tbox('ההגנה הכי חזקה',SHIELD,'הקבוצות שספגו הכי מעט שערים',L.defence||[],'')}</div>`;
+}
 function kings(){
   const s=D.stats||{};
   return `<h2>מלכי העונה</h2><p class="sub">מי הבקיע ומי בישל הכי הרבה במכבי חיפה בליגה</p>
@@ -242,7 +276,7 @@ function table(){
 function render(){
   try{
     document.getElementById('hero').innerHTML=hero();
-    for(const [id,fn] of [['ratings',ratings],['kings',kings],['games',games],['table',table]])document.getElementById(id).innerHTML=fn();
+    for(const [id,fn] of [['ratings',ratings],['kings',kings],['games',games],['table',table],['league',leagueKings]])document.getElementById(id).innerHTML=fn();
     tick();clearInterval(timer);timer=setInterval(tick,30000);
   }catch(e){document.getElementById('hero').innerHTML=`<p class="err">משהו השתבש: ${esc(e.message)}</p>`}
 }
