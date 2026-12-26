@@ -129,6 +129,7 @@ h2{font-size:clamp(26px,6vw,36px);line-height:1.05;margin:16px 0 4px}
 .gm b{display:block}
 .gm small{color:var(--mute);font-size:14px}
 .gm .sc2{font:22px "Secular One",sans-serif;direction:ltr;display:inline-block}
+.cup{display:inline-block;background:var(--y);color:#1b1300;font-weight:700;border-radius:8px;padding:0 7px;white-space:nowrap}
 .yt{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:6px 12px;border-radius:12px;background:#e62117;color:#fff;text-decoration:none;font-weight:700;font-size:15px}
 .yt svg{width:18px;height:18px}
 .form{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}
@@ -192,6 +193,8 @@ const BOOT='<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 9h8l2 8c3 0 
 const shirt=(n,c='#00703c',t='#fff')=>`<svg class="shirt" viewBox="0 0 64 64" aria-hidden="true"><path d="M22 6h20l14 8-6 12-6-3v35H20V23l-6 3-6-12z" fill="${c}" stroke="#0003" stroke-width="1.5"/><path d="M26 6q6 6 12 0" fill="none" stroke="${t}" stroke-width="2"/><text x="32" y="44" text-anchor="middle" fill="${t}">${esc(n)}</text></svg>`;
 let D=null,view='start',timer=null;
 
+const isCup=f=>f.comp&&f.comp!=='ליגה';
+const rd=f=>isCup(f)?`<span class="cup">🏆 ${esc(f.comp)}</span> ${esc(f.round)}`:esc(f.round);
 const played=()=>D.fixtures.filter(f=>'hg' in f);
 const upcoming=()=>D.fixtures.filter(f=>!('hg' in f));
 function side(f){const home=f.home===ME;return{home,us:home?f.hg:f.ag,them:home?f.ag:f.hg,opp:home?f.away:f.home}}
@@ -204,7 +207,7 @@ function hero(){
   const f=played().at(-1),s=side(f),r=wdl(f),g=D.game||{},n=upcoming()[0];
   const goals=(g.goals&&g.goals.length?g.goals:(D.last?.goals?.[ME]||[]).map(x=>({min:x.match(/\d+/)?.[0]||'',name:x.replace(/\(.*?\)\s*/,'')})));
   return `<div class="board">
-   <div class="when"><span>${esc(f.round)}</span>·<span>${esc(dayLong(f.iso))}</span>·<span>${esc(f.venue||'')}</span></div>
+   <div class="when"><span>${rd(f)}</span>·<span>${esc(dayLong(f.iso))}</span>·<span>${esc(f.venue||'')}</span></div>
    <div style="text-align:center"><span class="badge ${g.final===false?'D':r}">${esc(g.final===false?'המשחק עוד לא נגמר':g.headline&&r==='W'?g.headline:WDL[r])}</span></div>
    <div class="res"><div class="tm ${f.home===ME?'me':''}">${esc(f.home)}<small>בית</small></div>
    <div class="sc">${esc(f.ag)}<i>:</i>${esc(f.hg)}</div>
@@ -213,7 +216,7 @@ function hero(){
    ${g.story?`<p class="story">${esc(g.story)}</p>`:''}
    <div class="btns"><a class="btn" href="${esc(yt(f))}" target="_blank" rel="noopener">${PLAY}צפו בתקציר</a>${f.link?`<a class="btn w" href="${esc(f.link)}" target="_blank" rel="noopener">כל הסיפור בוואלה</a>`:''}</div>
   </div>
-  ${n?`<div class="nextbar"><div><small>המשחק הבא</small><br><b>${esc(n.home===ME?'נגד '+n.away+' בבית':'נגד '+n.home+' בחוץ')}</b><br><small>${esc(dayLong(n.iso))} · ${esc(n.time)}</small></div><div class="cd" id="cd" aria-live="off"></div></div>`:''}`;
+  ${n?`<div class="nextbar"><div><small>המשחק הבא</small><br><b>${esc(n.home===ME?'נגד '+n.away+' בבית':'נגד '+n.home+' בחוץ')}</b><br><small>${isCup(n)?rd(n)+' · ':''}${esc(dayLong(n.iso))} · ${esc(n.time)}</small></div><div class="cd" id="cd" aria-live="off"></div></div>`:''}`;
 }
 function tick(){
   const el=document.getElementById('cd'),n=upcoming()[0];if(!el||!n)return;
@@ -272,10 +275,10 @@ function kings(){
 }
 function games(){
   const p=played(),last=p.slice(-6).reverse(),nx=upcoming().slice(0,3);
-  return `<h2>משחקים</h2><p class="sub">הכושר ב־5 המשחקים האחרונים (מהחדש לישן)</p>
+  return `<h2>משחקים</h2><p class="sub">הכושר ב־5 המשחקים האחרונים (מהחדש לישן) · ליגה וגביעים</p>
   <div class="form">${p.slice(-5).reverse().map(f=>{const r=wdl(f);return `<span class="wl ${r}" title="${esc(WDL[r])}">${short[r]}</span>`}).join('')}</div>
-  <div class="games">${nx.map(f=>{const s=side(f);return `<div class="gm"><span class="wl N">${s.home?'ב':'ח'}</span><div><b>${esc(s.home?'נגד '+s.opp+' בבית':'נגד '+s.opp+' בחוץ')}</b><small>${esc(dayLong(f.iso))} · ${esc(f.time)} · ${esc(f.round)}</small></div><span></span></div>`}).join('')}
-  ${last.map(f=>{const s=side(f),r=wdl(f);return `<div class="gm"><span class="wl ${r}">${short[r]}</span><div><b>${esc(s.home?'נגד '+s.opp+' בבית':'נגד '+s.opp+' בחוץ')} <span class="sc2">${esc(s.them)}:${esc(s.us)}</span></b><small>${esc(dayLong(f.iso))} · ${esc(f.round)}</small></div><a class="yt" href="${esc(yt(f))}" target="_blank" rel="noopener">${PLAY}תקציר</a></div>`}).join('')}</div>`;
+  <div class="games">${nx.map(f=>{const s=side(f);return `<div class="gm"><span class="wl N">${s.home?'ב':'ח'}</span><div><b>${esc(s.home?'נגד '+s.opp+' בבית':'נגד '+s.opp+' בחוץ')}</b><small>${esc(dayLong(f.iso))} · ${esc(f.time)} · ${rd(f)}</small></div><span></span></div>`}).join('')}
+  ${last.map(f=>{const s=side(f),r=wdl(f);return `<div class="gm"><span class="wl ${r}">${short[r]}</span><div><b>${esc(s.home?'נגד '+s.opp+' בבית':'נגד '+s.opp+' בחוץ')} <span class="sc2">${esc(s.them)}:${esc(s.us)}</span></b><small>${esc(dayLong(f.iso))} · ${rd(f)}</small></div><a class="yt" href="${esc(yt(f))}" target="_blank" rel="noopener">${PLAY}תקציר</a></div>`}).join('')}</div>`;
 }
 function table(){
   const t=D.table||[];

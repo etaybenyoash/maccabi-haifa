@@ -13,6 +13,7 @@ import html, json, re, sys, urllib.request, datetime
 BASE = 'https://sports.walla.co.il'
 TEAM = 'מכבי חיפה'
 LEAGUE, TEAM_ID = 2913, 740
+CUPS = ((2923, 'גביע המדינה'), (2909, 'גביע הטוטו'))  # 2026/27 competitions on Walla
 
 
 def get(path):
@@ -46,7 +47,8 @@ def table(tok):
 
 def fixtures(tok, page):
     i = tok.index('לוח משחקים')
-    end = tok.index('סטטיסטיקות אישיות')
+    ends = [tok.index(w, i) for w in ('סטטיסטיקות אישיות', 'סגל', 'כתבות בנושא מכבי חיפה') if w in tok[i:]]
+    end = min(ends) if ends else len(tok)
     seg = tok[i + 1:end]
     links = re.findall(r'href="/item/(\d+)" aria-label="לסיקור המשחק"', page)
     out, k, li = [], 0, 0
@@ -300,6 +302,19 @@ def main(out, data=None):
     tok = tokens(page)
     rows, notes = table(tok)
     fx = fixtures(tok, page)
+    for f in fx:
+        f['comp'] = 'ליגה'
+    for cid, cname in CUPS:  # cup games come from their own pages
+        try:
+            cpage = get(f'/team/{TEAM_ID}/{cid}')
+            cfx = fixtures(tokens(cpage), cpage)
+        except Exception as e:
+            print('cup', cname, 'skipped:', e)
+            continue
+        for f in cfx:
+            f['comp'] = cname
+        fx += cfx
+    fx.sort(key=lambda f: f['iso'])
     coach, sq = squad(tok)
     stats = {}
     for n, key in ((3, 'goals'), (4, 'assists'), (7, 'yellow'), (8, 'red'), (5, 'sub_apps')):

@@ -3,6 +3,7 @@ name: עדכון בוקר
 on:
   schedule:
     - cron: '40 1 * * *'    # morning: 03:40 Israel in winter (04:40 in summer), ready before 05:30
+    - cron: '15 18 * * *'   # evening: 20:15 Israel in winter, after afternoon games (like cup games at 17:30)
     - cron: '30 21 * * *'   # night: 23:30 Israel in winter (00:30 in summer), after evening games
   workflow_dispatch:        # "Run workflow" button for a manual refresh
 
