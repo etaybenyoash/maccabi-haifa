@@ -199,7 +199,7 @@ def lineup(lines):
     try:
         i = next(k for k in range(len(lines) - 1) if lines[k] == TEAM and lines[k + 1].startswith('מאמן'))
     except StopIteration:
-        return [], []
+        return text_lineup(lines)
     k = lines.index('מערך המשחק', i) + 2
     start, bench, cur = [], [], None
     cur = start
@@ -216,7 +216,33 @@ def lineup(lines):
     return start, bench
 
 
+def text_lineup(lines):
+    """Cup reports list line-ups as text: 'מכבי חיפה:' then 'name, name (sub, 46), ...'.
+    Returns start and bench as [('', full name)], and keeps each sub's minute in SUB_MIN."""
+    SUB_MIN.clear()
+    try:
+        k = lines.index('הרכבים')
+        k = next(j for j in range(k, len(lines) - 1) if lines[j].rstrip(':') == TEAM)
+    except (ValueError, StopIteration):
+        return [], []
+    start, bench = [], []
+    for part in re.findall(r'[^,(]+(?:\([^)]*\))?', lines[k + 1].rstrip('.')):
+        m = re.match(r'\s*([^(]+?)\s*(?:\((.+?),\s*(\d+)\))?\s*$', part)
+        if not m or not m.group(1):
+            continue
+        start.append(('', m.group(1)))
+        if m.group(2):
+            bench.append(('', m.group(2).strip()))
+            SUB_MIN[m.group(2).strip()] = int(m.group(3))
+    return start, bench
+
+
+SUB_MIN = {}
+
+
 def sub_minute(lines, surname):
+    if surname in SUB_MIN:
+        return SUB_MIN[surname]
     for k, x in enumerate(lines):
         if surname in x and any(w in x for w in ('נכנס', 'הכניס', 'החליף', 'במקום')):
             if x.find(surname) < x.find('במקום') or 'במקום' not in x or 'הכניס' in x:
@@ -237,8 +263,26 @@ def auto_game(facts, report):
     goals = []
     for g in (facts.get('last') or {}).get('goals', {}).get(TEAM, []):
         m = re.match(r'\((\d+)\)\s*(.+)', g)
+        m2 = re.match(r'(.+?)\s*\((\d+)\)\s*$', g)  # cup reports: 'name (59)'
         if m:
             goals.append(dict(min=m.group(1), name=who(m.group(2), sq)[0], assist=''))
+        elif m2:
+            goals.append(dict(min=m2.group(2), name=who(m2.group(1), sq)[0], assist=''))
+    # who set up each goal, from the live lines: '0:1 למכבי חיפה! ... לאחר הרמה של סייף'
+    glines = [x for x in lines if re.match(r'^\d+:\d+ ל' + TEAM + '!', x)]
+    for g, x in zip(goals, glines):
+        m = (re.search(r'(?:הרמה|מסירה|הגבהה|בישול|כדור עומק|הנחה|מסירת עומק) של ([^\s,.]+(?: [^\s,.]+)?)', x)
+             or re.search(r'([^\s,.:!]+) (?:הרים|מסר|השאיר ל|בישל|הגביה|הניח ל)', x))
+        if m:
+            for cand in (m.group(1), m.group(1).split(' ')[0]):
+                name, pos = who(cand, sq)
+                if pos and name != g['name']:
+                    g['assist'] = name
+                    break
+    made = {}
+    for g in goals:
+        if g['assist']:
+            made[g['assist']] = made.get(g['assist'], 0) + 1
     scored = {}
     for g in goals:
         scored[g['name']] = scored.get(g['name'], 0) + 1
@@ -251,6 +295,9 @@ def auto_game(facts, report):
         if scored.get(name):
             r += 1.5 * scored[name]
             why.append('כבש' if scored[name] == 1 else f'כבש {scored[name]} שערים')
+        if made.get(name):
+            r += 1 * made[name]
+            why.append('בישל' if made[name] == 1 else f'בישל {made[name]} שערים')
         if pos == 'שוער':
             if them == 0:
                 r += 1.5
@@ -293,7 +340,7 @@ def auto_game(facts, report):
     if not final:
         headline, story = '', 'המשחק עוד לא נגמר. ' + story
     return dict(for_link=facts['last']['link'], final=final, headline=headline, story=story, goals=goals,
-                ratings_source='ציון אוטומטי: לפי תוצאה, שערים ושער נקי', mvp=best and best['n'],
+                ratings_source='ציון אוטומטי: לפי תוצאה, שערים, בישולים ושער נקי', mvp=best and best['n'],
                 ratings=ratings)
 
 
@@ -340,11 +387,28 @@ def main(out, data=None):
             old = {}
         og = old.get('game') or {}
         # keep a game already written for this match, unless it was built while the match was still on
-        keep = og.get('for_link') == last['link'] and og.get('final', True)
+        # automatic games are rebuilt on every run, so later runs pick up a fuller report
+        auto = (og.get('ratings_source') or '').startswith('ציון אוטומטי')
+        keep = og.get('for_link') == last['link'] and og.get('final', True) and not auto
         game = og if keep else auto_game(facts, report)
         json.dump(dict(facts, game=game), open(data, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
         print('game:', 'kept' if keep else 'new automatic')
 
 
+def due(data, now=None):
+    """For the half-hourly runs: is a game just over, so the result and ratings need fetching?
+    True from 1h45m after kick-off to 4h30m after it (a few samples of the ratings),
+    and up to 8h after it while the result is still missing."""
+    now = now or datetime.datetime.now(datetime.timezone.utc)
+    d = json.load(open(data, encoding='utf-8'))
+    for f in d.get('fixtures', []):
+        mins = (now - datetime.datetime.fromisoformat(f['iso'])).total_seconds() / 60
+        if 105 <= mins <= 270 or (270 < mins <= 480 and 'hg' not in f):
+            return True
+    return False
+
+
 if __name__ == '__main__':
+    if sys.argv[1:2] == ['--due']:  # exit 0 when a game has just ended
+        sys.exit(0 if due(sys.argv[2]) else 1)
     main(sys.argv[1] if len(sys.argv) > 1 else '.', sys.argv[2] if len(sys.argv) > 2 else None)
