@@ -160,7 +160,7 @@ footer p{margin:0;font-size:14px;opacity:.9}
 @media(prefers-reduced-motion:no-preference){.badge{animation:pop .5s cubic-bezier(.3,1.6,.5,1) both}@keyframes pop{from{transform:scale(.4) rotate(-2deg)}}}
 
 /* tappable names and the details sheet */
-.lnk{all:unset;cursor:pointer;color:inherit;text-decoration:underline dotted 1.5px;text-underline-offset:4px;text-decoration-color:color-mix(in srgb,currentColor 45%,transparent)}
+.lnk{cursor:pointer;-webkit-user-select:text;user-select:text;color:inherit;text-decoration:underline dotted 1.5px;text-underline-offset:4px;text-decoration-color:color-mix(in srgb,currentColor 45%,transparent)}
 .lnk:hover{text-decoration-style:solid}.lnk:focus-visible{outline:3px solid var(--y);outline-offset:2px;border-radius:4px}
 #sheet{position:fixed;inset:auto 0 0 0;margin:0 auto;width:min(100%,640px);max-width:100%;max-height:90vh;max-height:90dvh;border:0;border-radius:26px 26px 0 0;padding:0;overflow:auto;background:var(--bg);color:var(--ink);overscroll-behavior:contain}
 #sheet[open]{animation:up .22s ease-out}@keyframes up{from{transform:translateY(40px);opacity:.4}}
@@ -172,6 +172,12 @@ footer p{margin:0;font-size:14px;opacity:.9}
 .sh-x{margin-inline-start:auto;flex:none;width:44px;height:44px;border-radius:50%;border:2px solid #ffffff80;background:#ffffff1f;color:#fff;font-size:22px;line-height:1;cursor:pointer}
 .av{flex:none;width:64px;height:64px;border-radius:50%;display:grid;place-items:center;background:#fff;color:var(--g);font:26px "Secular One",sans-serif}
 .av .shirt{width:56px;height:56px}
+.av{overflow:hidden}.av img{width:64px;height:64px;border-radius:50%;object-fit:cover;object-position:50% 15%}
+.av.team{border-radius:16px}.av.team img{border-radius:0;object-fit:contain;padding:6px;background:#fff}
+.wk{display:flex;gap:12px;align-items:flex-start;background:var(--card);border:2px solid var(--line);border-radius:16px;padding:10px 12px;margin-top:12px}
+.wk img{flex:none;width:92px;height:116px;border-radius:12px;object-fit:cover;object-position:50% 15%;background:#fff}
+.wk.team img{object-fit:contain;height:92px}
+.wk p{margin:0 0 6px;font-size:15px;line-height:1.5}.wk a{font-size:14px;color:var(--g);font-weight:700}
 .sh-body{padding:14px 16px 28px}
 .sh-body h3{margin:18px 0 8px;font-size:20px}
 .facts{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0;list-style:none}
@@ -230,8 +236,8 @@ const BOOT='<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 9h8l2 8c3 0 
 const shirt=(n,c='#00703c',t='#fff')=>`<svg class="shirt" viewBox="0 0 64 64" aria-hidden="true"><path d="M22 6h20l14 8-6 12-6-3v35H20V23l-6 3-6-12z" fill="${c}" stroke="#0003" stroke-width="1.5"/><path d="M26 6q6 6 12 0" fill="none" stroke="${t}" stroke-width="2"/><text x="32" y="44" text-anchor="middle" fill="${t}">${esc(n)}</text></svg>`;
 let D=null,view='start',timer=null;
 
-const PL=(name,team=ME,label)=>`<button type="button" class="lnk" data-p="${esc(name)}" data-t="${esc(team)}">${esc(label??name)}</button>`;
-const TM=(name,label)=>`<button type="button" class="lnk" data-team="${esc(name)}">${esc(label??name)}</button>`;
+const PL=(name,team=ME,label)=>`<span class="lnk" role="button" tabindex="0" data-p="${esc(name)}" data-t="${esc(team)}">${esc(label??name)}</span>`;
+const TM=(name,label)=>`<span class="lnk" role="button" tabindex="0" data-team="${esc(name)}">${esc(label??name)}</span>`;
 const isCup=f=>f.comp&&f.comp!=='ליגה';
 const rd=f=>isCup(f)?`<span class="cup">🏆 ${esc(f.comp)}</span> ${esc(f.round)}`:esc(f.round);
 const played=()=>D.fixtures.filter(f=>'hg' in f);
@@ -387,6 +393,46 @@ sheet.addEventListener('close',()=>{if(history.state?.sheet)history.back()});
 addEventListener('popstate',()=>{if(sheet.open)sheet.close()});
 sheet.addEventListener('click',e=>{if(e.target===sheet||e.target.closest('.sh-x'))sheet.close()});
 function tiles(list){return `<div class="tiles">${list.map(([v,l])=>`<div><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('')}</div>`}
+// photo, height and a short intro from Hebrew Wikipedia (+ Wikidata), cached on the device for 2 weeks
+async function wiki(kind,name,born){
+  const key='wk2:'+kind+':'+name;
+  try{const c=JSON.parse(localStorage.getItem(key)||'null');if(c&&Date.now()-c.t<14*864e5)return c.v}catch(e){}
+  const api='https://he.wikipedia.org/w/api.php?format=json&formatversion=2&origin=*&action=query&generator=search&gsrlimit=5&prop=pageimages|pageprops|extracts&piprop=thumbnail&pithumbsize=400&ppprop=wikibase_item&exintro=1&explaintext=1&exsentences=2&exlimit=5&gsrsearch=';
+  const j=await (await fetch(api+encodeURIComponent(name+(kind==='team'?' מועדון כדורגל':' כדורגלן')))).json();
+  const base=t=>t.replace(/\s*\(.*?\)\s*/g,'').trim();
+  const pages=(j.query?.pages||[]).sort((a,b)=>a.index-b.index).filter(pg=>base(pg.title)===name&&(kind==='team'||/כדורגל/.test(pg.extract||'')||/כדורגל/.test(pg.title)));
+  let v=null;
+  for(const pg of pages){
+    let height=null,ok=kind==='team'||!born;
+    const q=pg.pageprops?.wikibase_item;
+    if(q&&kind!=='team'){
+      try{
+        const w=await (await fetch(`https://www.wikidata.org/w/api.php?action=wbgetentities&format=json&origin=*&props=claims&ids=${q}`)).json();
+        const cl=w.entities?.[q]?.claims||{};
+        const b=cl.P569?.[0]?.mainsnak?.datavalue?.value?.time;
+        if(born&&b)ok=b.slice(1,11)===born;else if(born&&!b)ok=true;
+        const h=cl.P2048?.[0]?.mainsnak?.datavalue?.value;
+        if(h){let a=parseFloat(h.amount);if(/Q11573$/.test(h.unit))a*=100;if(a>140&&a<220)height=Math.round(a)}
+      }catch(e){}
+    }
+    if(!ok)continue;
+    v={img:pg.thumbnail?.source||'',intro:(pg.extract||'').replace(/\s*\([^)]*\)/,'').trim(),height,url:'https://he.wikipedia.org/wiki/'+encodeURIComponent(pg.title.replaceAll(' ','_'))};
+    break;
+  }
+  try{localStorage.setItem(key,JSON.stringify({t:Date.now(),v}))}catch(e){}
+  return v;
+}
+let sheetFor='';
+async function addWiki(kind,name,born){
+  const me=sheetFor=kind+':'+name;
+  let v=null;try{v=await wiki(kind,name,born)}catch(e){}
+  if(!v||sheetFor!==me||!sheet.open)return;
+  const av=sheet.querySelector('.sh-top .av');
+  if(v.img&&av)av.innerHTML=`<img src="${esc(v.img)}" alt="" referrerpolicy="no-referrer">`;
+  if(v.height){const f=sheet.querySelector('.sh-body .facts');if(f)f.insertAdjacentHTML('beforeend',`<li>גובה: <b>${(v.height/100).toFixed(2)} מ׳</b></li>`)}
+  const box=sheet.querySelector('#wk');
+  if(box&&v.intro)box.outerHTML=`<div class="wk ${kind==='team'?'team':''}">${v.img?`<img src="${esc(v.img)}" alt="${esc(name)}" referrerpolicy="no-referrer">`:''}<div><p>${esc(v.intro)}</p><a href="${esc(v.url)}" target="_blank" rel="noopener">עוד בוויקיפדיה ←</a></div></div>`;
+}
 function playerSheet(name,team){
   const J=PJ,id=J.index[team+'|'+name]??J.index[name],p=id!=null&&J.players[id];
   const rt=team===ME&&D.game?.ratings?.find(r=>r.name===name);
@@ -407,7 +453,9 @@ function playerSheet(name,team){
       +`<table class="mini" style="margin-top:8px"><thead><tr><th>עונה</th><th>קבוצה</th><th>מפעל</th><th>מש׳</th><th>שע׳</th><th>ביש׳</th></tr></thead><tbody>${all.map(s=>`<tr class="${s.comp.includes(S)?'now':''}"><td>${esc(yr(s.comp))}</td><td>${TM(s.team)}</td><td>${esc(s.comp.replace(/\s*\d{4}\/\d{2}.*$/,'').replace('ליגת העל','ליגה'))}</td><td>${apps(s)}</td><td>${s.g||0}</td><td>${s.a||0}</td></tr>`).join('')}</tbody></table>`;
   }
   body+=`<p class="note">הנתונים מוואלה ספורט: ליגת העל וגביעי ישראל שוואלה מכסה. בלי משחקים באירופה ובנבחרת.</p><a class="btn w" href="https://sports.walla.co.il/entity/${esc(p.id)}" target="_blank" rel="noopener">לעמוד של ${esc(p.name)} בוואלה</a>`;
+  body=body.replace('</ul>','</ul><div id="wk"></div>');
   openSheet(`${av}<div><h2>${esc(p.name)}</h2><small>${esc(p.pos||'')}${p.pos?' · ':''}${TM(p.team||team)}</small></div>`,body);
+  addWiki('player',p.name,p.born);
 }
 function teamSheet(name){
   const J=PJ,t=J.teams?.[name]||{},row=(D.table||[]).find(r=>r.team===name);
@@ -425,10 +473,14 @@ function teamSheet(name){
   if(t.squad){body+=`<h3>הסגל</h3>`+Object.entries(t.squad).map(([g,ps])=>`<div><b>${esc(g)}</b><div class="sq">${ps.map(x=>J.index[name+'|'+x.name]!=null||(name===ME&&J.index[x.name]!=null)?PL(x.name,name):`<span>${esc(x.name)}</span>`).join(' · ')}</div></div>`).join('');
     if(name!==ME)body+=`<p class="note">אפשר ללחוץ על שחקנים שמופיעים בדירוגי הליגה.</p>`}
   if(t.id)body+=`<a class="btn w" href="https://sports.walla.co.il/team/${esc(t.id)}" target="_blank" rel="noopener">לעמוד של ${esc(name)} בוואלה</a>`;
-  openSheet(`<div class="av">${esc(initials(name))}</div><div><h2>${esc(name)}</h2><small>${row?`מקום ${esc(row.pos)} בליגת העל`:''}</small></div>`,body||'<p>אין עוד פרטים על הקבוצה.</p>');
+  body=body.replace(/(<\/ul>)/,'$1<div id="wk"></div>');
+  openSheet(`<div class="av team">${esc(initials(name))}</div><div><h2>${esc(name)}</h2><small>${row?`מקום ${esc(row.pos)} בליגת העל`:''}</small></div>`,body||'<p>אין עוד פרטים על הקבוצה.</p><div id="wk"></div>');
+  addWiki('team',name);
 }
+document.addEventListener('keydown',e=>{const b=e.target.closest?.('.lnk');if(b&&(e.key==='Enter'||e.key===' ')){e.preventDefault();b.click()}});
 document.addEventListener('click',async e=>{
   const b=e.target.closest('.lnk');if(!b)return;
+  if(String(getSelection()).length)return; // a long-press selected the text: let the phone show its own popup
   e.preventDefault();
   try{await pj()}catch(err){openSheet(`<div><h2>${esc(b.textContent)}</h2></div>`,'<p>לא הצלחתי לטעון את הפרטים. נסו שוב.</p>');return}
   if(b.dataset.team!=null)teamSheet(b.dataset.team);else playerSheet(b.dataset.p,b.dataset.t||ME);
