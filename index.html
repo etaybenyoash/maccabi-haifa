@@ -462,6 +462,16 @@ async function addWiki(kind,name,born){
   const box=sheet.querySelector('#wk');
   if(box&&v.intro)box.outerHTML=`<div class="wk ${kind==='team'?'team':''}">${v.img?`<img src="${esc(v.img)}" alt="${esc(name)}" referrerpolicy="no-referrer">`:''}<div><p>${esc(v.intro)}</p><a href="${esc(v.url)}" target="_blank" rel="noopener">עוד בוויקיפדיה ←</a></div></div>`;
 }
+// one row per season and team: league and cups added up
+function seasonRows(all){
+  const S=PJ?.season||'2026/27',rows=[],by={};
+  for(const s of all){
+    const y=yr(s.comp),k=y+'|'+s.team;
+    if(!by[k])rows.push(by[k]={y,team:s.team,apps:0,g:0,a:0,now:s.comp.includes(S)});
+    by[k].apps+=apps(s);by[k].g+=s.g||0;by[k].a+=s.a||0;
+  }
+  return rows;
+}
 function playerSheet(name,team){
   const J=PJ,id=J.index[team+'|'+name]??J.index[name],p=id!=null&&J.players[id];
   const rt=team===ME&&D.game?.ratings?.find(r=>r.name===name);
@@ -479,7 +489,7 @@ function playerSheet(name,team){
   if(past.length){
     const all=p.seasons;
     body+=`<h3>קריירה</h3>`+tiles([[sum(all,'g'),'שערים'],[sum(all,'a'),'בישולים'],[all.reduce((a,s)=>a+apps(s),0),'משחקים'],[new Set(all.map(s=>s.team)).size,'קבוצות']])
-      +`<table class="mini" style="margin-top:8px"><thead><tr><th>עונה</th><th>קבוצה</th><th>מפעל</th><th>מש׳</th><th>שע׳</th><th>ביש׳</th></tr></thead><tbody>${all.map(s=>`<tr class="${s.comp.includes(S)?'now':''}"><td>${esc(yr(s.comp))}</td><td>${TM(s.team)}</td><td>${esc(s.comp.replace(/\s*\d{4}\/\d{2}.*$/,'').replace('ליגת העל','ליגה'))}</td><td>${apps(s)}</td><td>${s.g||0}</td><td>${s.a||0}</td></tr>`).join('')}</tbody></table>`;
+      +`<table class="mini" style="margin-top:8px"><thead><tr><th>עונה</th><th>קבוצה</th><th>משחקים</th><th>שערים</th><th>בישולים</th></tr></thead><tbody>${seasonRows(all).map(r=>`<tr class="${r.now?'now':''}"><td>${esc(r.y)}</td><td>${TM(r.team)}</td><td>${r.apps}</td><td>${r.g}</td><td>${r.a}</td></tr>`).join('')}</tbody></table><p class="note">כל שורה היא עונה אחת: ליגה וגביעים יחד.</p>`;
   }
   body+=`<p class="note">הנתונים מוואלה ספורט: ליגת העל וגביעי ישראל שוואלה מכסה. בלי משחקים באירופה ובנבחרת.</p><a class="btn w" href="https://sports.walla.co.il/entity/${esc(p.id)}" target="_blank" rel="noopener">לעמוד של ${esc(p.name)} בוואלה</a>`;
   body=body.replace('</ul>','</ul><div id="wk"></div>');
