@@ -395,32 +395,61 @@ sheet.addEventListener('click',e=>{if(e.target===sheet||e.target.closest('.sh-x'
 function tiles(list){return `<div class="tiles">${list.map(([v,l])=>`<div><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('')}</div>`}
 // photo, height and a short intro from Hebrew Wikipedia (+ Wikidata), cached on the device for 2 weeks
 async function wiki(kind,name,born){
-  const key='wk2:'+kind+':'+name;
+  const key='wk3:'+kind+':'+name;
   try{const c=JSON.parse(localStorage.getItem(key)||'null');if(c&&Date.now()-c.t<14*864e5)return c.v}catch(e){}
-  const api='https://he.wikipedia.org/w/api.php?format=json&formatversion=2&origin=*&action=query&generator=search&gsrlimit=5&prop=pageimages|pageprops|extracts&piprop=thumbnail&pithumbsize=400&ppprop=wikibase_item&exintro=1&explaintext=1&exsentences=2&exlimit=5&gsrsearch=';
-  const j=await (await fetch(api+encodeURIComponent(name+(kind==='team'?' מועדון כדורגל':' כדורגלן')))).json();
+  const J=async u=>(await fetch(u)).json();
+  const claimsOf=async q=>{try{return (await J(`https://www.wikidata.org/w/api.php?action=wbgetentities&format=json&origin=*&props=claims&ids=${q}`)).entities?.[q]?.claims||{}}catch(e){return {}}};
+  const val=(cl,p)=>cl[p]?.[0]?.mainsnak?.datavalue?.value;
+  const bornOf=cl=>(val(cl,'P569')?.time||'').slice(1,11);
+  const heightOf=cl=>{const h=val(cl,'P2048');if(!h)return null;let a=parseFloat(h.amount);if(/Q11573$/.test(h.unit))a*=100;return a>140&&a<220?Math.round(a):null};
+  const fileUrl=f=>f?`https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(f.replaceAll(' ','_'))}?width=400`:'';
   const base=t=>t.replace(/\s*\(.*?\)\s*/g,'').trim();
-  const pages=(j.query?.pages||[]).sort((a,b)=>a.index-b.index).filter(pg=>base(pg.title)===name&&(kind==='team'||/כדורגל/.test(pg.extract||'')||/כדורגל/.test(pg.title)));
+  // 1) Hebrew Wikipedia: exact title, or another spelling whose birth date (Wikidata) matches
+  const api='https://he.wikipedia.org/w/api.php?format=json&formatversion=2&origin=*&action=query&generator=search&gsrlimit=6&prop=pageimages|pageprops|extracts&piprop=thumbnail&pithumbsize=400&ppprop=wikibase_item&exintro=1&explaintext=1&exsentences=2&exlimit=6&gsrsearch=';
+  let pages=[];
+  try{pages=((await J(api+encodeURIComponent(name+(kind==='team'?' מועדון כדורגל':' כדורגלן')))).query?.pages||[]).sort((a,b)=>a.index-b.index)}catch(e){}
   let v=null;
   for(const pg of pages){
-    let height=null,ok=kind==='team'||!born;
-    const q=pg.pageprops?.wikibase_item;
-    if(q&&kind!=='team'){
-      try{
-        const w=await (await fetch(`https://www.wikidata.org/w/api.php?action=wbgetentities&format=json&origin=*&props=claims&ids=${q}`)).json();
-        const cl=w.entities?.[q]?.claims||{};
-        const b=cl.P569?.[0]?.mainsnak?.datavalue?.value?.time;
-        if(born&&b)ok=b.slice(1,11)===born;else if(born&&!b)ok=true;
-        const h=cl.P2048?.[0]?.mainsnak?.datavalue?.value;
-        if(h){let a=parseFloat(h.amount);if(/Q11573$/.test(h.unit))a*=100;if(a>140&&a<220)height=Math.round(a)}
-      }catch(e){}
-    }
-    if(!ok)continue;
-    v={img:pg.thumbnail?.source||'',intro:(pg.extract||'').replace(/\s*\([^)]*\)/,'').trim(),height,url:'https://he.wikipedia.org/wiki/'+encodeURIComponent(pg.title.replaceAll(' ','_'))};
-    break;
+    const exact=base(pg.title)===name,foot=/כדורגל/.test((pg.extract||'')+pg.title);
+    if(kind==='team'){if(exact){v={img:pg.thumbnail?.source||'',intro:pg.extract||'',url:pg.title};break}continue}
+    if(!foot||(!exact&&!born))continue;
+    const q=pg.pageprops?.wikibase_item,cl=q?await claimsOf(q):{},b=bornOf(cl);
+    if(born&&b?b!==born:!exact)continue;
+    v={img:pg.thumbnail?.source||fileUrl(val(cl,'P18')),intro:pg.extract||'',height:heightOf(cl),url:pg.title};break;
   }
+  // 2) no page or no photo: look the player up in Wikidata (also has many players with no Hebrew page)
+  if(kind!=='team'&&born&&!v?.img){
+    try{
+      const hits=(await J(`https://www.wikidata.org/w/api.php?action=wbsearchentities&format=json&origin=*&language=he&uselang=he&type=item&limit=7&search=${encodeURIComponent(name)}`)).search||[];
+      for(const h of hits){
+        const cl=await claimsOf(h.id);
+        if(bornOf(cl)!==born)continue;
+        const img=fileUrl(val(cl,'P18'));
+        v=v?{...v,img:v.img||img,height:v.height||heightOf(cl)}:{img,intro:'',height:heightOf(cl),url:''};
+        break;
+      }
+    }catch(e){}
+  }
+  if(v){v.intro=(v.intro||'').replace(/\s*\([^)]*\)/,'').trim();v.url=v.url?'https://he.wikipedia.org/wiki/'+encodeURIComponent(v.url.replaceAll(' ','_')):''}
   try{localStorage.setItem(key,JSON.stringify({t:Date.now(),v}))}catch(e){}
   return v;
+}
+// zoom the small round photo on the face: the browser's face finder where there is one, else a guess
+// (portrait photos have the head near the top middle, wide ones a bit higher than the middle)
+function headZoom(img){
+  const go=async()=>{
+    const w=img.naturalWidth,h=img.naturalHeight;if(!w||!h)return;
+    let cx=.5,cy=h>w*1.05?.22:.3,size=h>w*1.05?.55:.4;
+    try{if('FaceDetector' in window){const f=(await new FaceDetector({maxDetectedFaces:1}).detect(img))[0];
+      if(f){const b=f.boundingBox;cx=(b.x+b.width/2)/w;cy=(b.y+b.height/2)/h;size=Math.min(1,Math.max(b.width,b.height)*1.9/w)}}}catch(e){}
+    // size = share of the image width that should fill the circle
+    const k=Math.max(1,Math.min(3,1/size*(Math.min(w,h)/w)));
+    const B=img.clientWidth||64,px=cx*B,py=cy*B,cl=(v,lo,hi)=>Math.min(hi,Math.max(lo,v));
+    // scale around the face, then move the face to the middle without leaving empty edges
+    const dx=cl(B/2-px,B-px-(B-px)*k,px*(k-1)),dy=cl(B/2-py,B-py-(B-py)*k,py*(k-1));
+    img.style.cssText=`object-fit:cover;object-position:${cx*100}% ${cy*100}%;transform-origin:${px}px ${py}px;transform:translate(${dx.toFixed(1)}px,${dy.toFixed(1)}px) scale(${k.toFixed(2)})`;
+  };
+  img.complete?go():img.addEventListener('load',go,{once:true});
 }
 let sheetFor='';
 async function addWiki(kind,name,born){
@@ -428,7 +457,7 @@ async function addWiki(kind,name,born){
   let v=null;try{v=await wiki(kind,name,born)}catch(e){}
   if(!v||sheetFor!==me||!sheet.open)return;
   const av=sheet.querySelector('.sh-top .av');
-  if(v.img&&av)av.innerHTML=`<img src="${esc(v.img)}" alt="" referrerpolicy="no-referrer">`;
+  if(v.img&&av){av.innerHTML=`<img src="${esc(v.img)}" alt="" crossorigin="anonymous" referrerpolicy="no-referrer" onerror="if(this.crossOrigin){this.removeAttribute('crossorigin');this.src=this.src}">`;if(kind!=='team')headZoom(av.querySelector('img'))}
   if(v.height){const f=sheet.querySelector('.sh-body .facts');if(f)f.insertAdjacentHTML('beforeend',`<li>גובה: <b>${(v.height/100).toFixed(2)} מ׳</b></li>`)}
   const box=sheet.querySelector('#wk');
   if(box&&v.intro)box.outerHTML=`<div class="wk ${kind==='team'?'team':''}">${v.img?`<img src="${esc(v.img)}" alt="${esc(name)}" referrerpolicy="no-referrer">`:''}<div><p>${esc(v.intro)}</p><a href="${esc(v.url)}" target="_blank" rel="noopener">עוד בוויקיפדיה ←</a></div></div>`;
