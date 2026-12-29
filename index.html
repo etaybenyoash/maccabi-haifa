@@ -158,6 +158,42 @@ footer p{margin:0;font-size:14px;opacity:.9}
 #gate .bad{color:var(--y);font-weight:700;min-height:1.5em;margin:0 0 8px}
 
 @media(prefers-reduced-motion:no-preference){.badge{animation:pop .5s cubic-bezier(.3,1.6,.5,1) both}@keyframes pop{from{transform:scale(.4) rotate(-2deg)}}}
+
+/* tappable names and the details sheet */
+.lnk{all:unset;cursor:pointer;color:inherit;text-decoration:underline dotted 1.5px;text-underline-offset:4px;text-decoration-color:color-mix(in srgb,currentColor 45%,transparent)}
+.lnk:hover{text-decoration-style:solid}.lnk:focus-visible{outline:3px solid var(--y);outline-offset:2px;border-radius:4px}
+#sheet{position:fixed;inset:auto 0 0 0;margin:0 auto;width:min(100%,640px);max-width:100%;max-height:90vh;max-height:90dvh;border:0;border-radius:26px 26px 0 0;padding:0;overflow:auto;background:var(--bg);color:var(--ink);overscroll-behavior:contain}
+#sheet[open]{animation:up .22s ease-out}@keyframes up{from{transform:translateY(40px);opacity:.4}}
+#sheet::backdrop{background:#000a}
+@media (prefers-reduced-motion:reduce){#sheet[open]{animation:none}}
+.sh-top{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:14px;padding:16px 16px 14px;background:var(--g);color:#fff}
+.sh-top h2{margin:0;font-size:clamp(22px,6vw,28px);color:#fff;line-height:1.15}.sh-top small{display:block;opacity:.9;font-size:15px}
+.sh-top .lnk{text-decoration-color:#fff9}
+.sh-x{margin-inline-start:auto;flex:none;width:44px;height:44px;border-radius:50%;border:2px solid #ffffff80;background:#ffffff1f;color:#fff;font-size:22px;line-height:1;cursor:pointer}
+.av{flex:none;width:64px;height:64px;border-radius:50%;display:grid;place-items:center;background:#fff;color:var(--g);font:26px "Secular One",sans-serif}
+.av .shirt{width:56px;height:56px}
+.sh-body{padding:14px 16px 28px}
+.sh-body h3{margin:18px 0 8px;font-size:20px}
+.facts{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0;list-style:none}
+.facts li{background:var(--card);border:2px solid var(--line);border-radius:12px;padding:5px 11px;font-size:15px}
+.facts b{font-weight:800}
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.tiles div{background:var(--card);border:2px solid var(--line);border-radius:16px;padding:8px 4px;text-align:center}
+.tiles b{display:block;font:clamp(24px,7vw,30px)/1.1 "Secular One",sans-serif;color:var(--g)}
+.tiles span{font-size:14px;color:var(--mute)}
+.mini{width:100%;border-collapse:collapse;font-size:15px;background:var(--card);border-radius:14px;overflow:hidden}
+.mini th,.mini td{padding:7px 6px;text-align:center;border-bottom:1px solid var(--line)}
+.mini th{font-size:13px;color:var(--mute);font-weight:700}.mini td:first-child,.mini th:first-child{text-align:start}
+.mini tr.now td{font-weight:800}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{background:var(--y);color:#1b1300;border-radius:12px;padding:6px 12px;font-weight:700}
+.sq{display:flex;flex-wrap:wrap;gap:6px 14px;margin:4px 0 8px}
+.sq .lnk,.sq span{font-size:16px}
+.note{font-size:13px;color:var(--mute);margin-top:14px}
+.sh-body a.btn{margin-top:14px}
+.rows{display:grid;gap:6px}
+.rows div{display:flex;gap:10px;align-items:center;background:var(--card);border:2px solid var(--line);border-radius:14px;padding:6px 10px}
+.rows .wl{width:30px;height:30px;font-size:15px}
 </style>
 </head>
 <body>
@@ -179,7 +215,8 @@ footer p{margin:0;font-size:14px;opacity:.9}
  <section id="table"></section>
  <section id="league"></section>
 </main>
-<footer><div class="wrap"><p id="foot">הנתונים מתעדכנים כל בוקר לפני 5:30 · מקור: וואלה ספורט</p></div></footer>
+<dialog id="sheet" aria-label="פרטים"></dialog>
+<footer><div class="wrap"><p id="foot">הנתונים מתעדכנים כל בוקר ומיד אחרי משחקים · אפשר ללחוץ על שמות של שחקנים וקבוצות · מקור: וואלה ספורט</p></div></footer>
 <script id="app">
 {
 const ME='מכבי חיפה';
@@ -193,6 +230,8 @@ const BOOT='<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 9h8l2 8c3 0 
 const shirt=(n,c='#00703c',t='#fff')=>`<svg class="shirt" viewBox="0 0 64 64" aria-hidden="true"><path d="M22 6h20l14 8-6 12-6-3v35H20V23l-6 3-6-12z" fill="${c}" stroke="#0003" stroke-width="1.5"/><path d="M26 6q6 6 12 0" fill="none" stroke="${t}" stroke-width="2"/><text x="32" y="44" text-anchor="middle" fill="${t}">${esc(n)}</text></svg>`;
 let D=null,view='start',timer=null;
 
+const PL=(name,team=ME,label)=>`<button type="button" class="lnk" data-p="${esc(name)}" data-t="${esc(team)}">${esc(label??name)}</button>`;
+const TM=(name,label)=>`<button type="button" class="lnk" data-team="${esc(name)}">${esc(label??name)}</button>`;
 const isCup=f=>f.comp&&f.comp!=='ליגה';
 const rd=f=>isCup(f)?`<span class="cup">🏆 ${esc(f.comp)}</span> ${esc(f.round)}`:esc(f.round);
 const played=()=>D.fixtures.filter(f=>'hg' in f);
@@ -209,14 +248,14 @@ function hero(){
   return `<div class="board">
    <div class="when"><span>${rd(f)}</span>·<span>${esc(dayLong(f.iso))}</span>·<span>${esc(f.venue||'')}</span></div>
    <div style="text-align:center"><span class="badge ${g.final===false?'D':r}">${esc(g.final===false?'המשחק עוד לא נגמר':g.headline&&r==='W'?g.headline:WDL[r])}</span></div>
-   <div class="res"><div class="tm ${f.home===ME?'me':''}">${esc(f.home)}<small>בית</small></div>
+   <div class="res"><div class="tm ${f.home===ME?'me':''}">${TM(f.home)}<small>בית</small></div>
    <div class="sc">${esc(f.ag)}<i>:</i>${esc(f.hg)}</div>
-   <div class="tm ${f.away===ME?'me':''}">${esc(f.away)}<small>חוץ</small></div></div>
-   ${goals.length?`<ul class="goals">${goals.map(x=>`<li>${BALL}<span>${esc(x.name)} <small>דקה <bdi dir="ltr">${esc(x.min)}</bdi>${x.assist?' · בישל '+esc(x.assist):''}</small></span></li>`).join('')}</ul>`:''}
+   <div class="tm ${f.away===ME?'me':''}">${TM(f.away)}<small>חוץ</small></div></div>
+   ${goals.length?`<ul class="goals">${goals.map(x=>`<li>${BALL}<span>${x.name.startsWith('גול עצמי')?esc(x.name):PL(x.name.replace(' (פנדל)',''),ME,x.name)} <small>דקה <bdi dir="ltr">${esc(x.min)}</bdi>${x.assist?' · בישל '+PL(x.assist):''}</small></span></li>`).join('')}</ul>`:''}
    ${g.story?`<p class="story">${esc(g.story)}</p>`:''}
    <div class="btns"><a class="btn" href="${esc(yt(f))}" target="_blank" rel="noopener">${PLAY}צפו בתקציר</a>${f.link?`<a class="btn w" href="${esc(f.link)}" target="_blank" rel="noopener">כל הסיפור בוואלה</a>`:''}</div>
   </div>
-  ${n?`<div class="nextbar"><div><small>המשחק הבא</small><br><b>${esc(n.home===ME?'נגד '+n.away+' בבית':'נגד '+n.home+' בחוץ')}</b><br><small>${isCup(n)?rd(n)+' · ':''}${esc(dayLong(n.iso))} · ${esc(n.time)}</small></div><div class="cd" id="cd" aria-live="off"></div></div>`:''}`;
+  ${n?`<div class="nextbar"><div><small>המשחק הבא</small><br><b>נגד ${n.home===ME?TM(n.away)+' בבית':TM(n.home)+' בחוץ'}</b><br><small>${isCup(n)?rd(n)+' · ':''}${esc(dayLong(n.iso))} · ${esc(n.time)}</small></div><div class="cd" id="cd" aria-live="off"></div></div>`:''}`;
 }
 function tick(){
   const el=document.getElementById('cd'),n=upcoming()[0];if(!el||!n)return;
@@ -229,18 +268,18 @@ function ratings(){
   const f=played().at(-1),best=g.ratings.reduce((a,b)=>b.r>a.r?b:a);
   const list=g.ratings.filter(p=>view==='start'?!p.sub:p.sub);
   const cls=r=>r>=8?'r8':r>=7?'r7':r>=6?'r6':'r5';
-  return `<h2>ציונים למשחק</h2><p class="sub">${esc(f.home)} נגד ${esc(f.away)} · כל שחקן קיבל ציון מ־1 עד 10</p>
-  <div class="mvp">${shirt(best.n,'#1b1300','#ffd23f')}<div><span class="k">השחקן של המשחק</span><b>${esc(best.name)}</b><p>${esc(best.note)}</p></div><div class="ring">${esc(best.r)}</div></div>
+  return `<h2>ציונים למשחק</h2><p class="sub">${TM(f.home)} נגד ${TM(f.away)} · כל שחקן קיבל ציון מ־1 עד 10</p>
+  <div class="mvp">${shirt(best.n,'#1b1300','#ffd23f')}<div><span class="k">השחקן של המשחק</span><b>${PL(best.name)}</b><p>${esc(best.note)}</p></div><div class="ring">${esc(best.r)}</div></div>
   <div class="seg" role="group" aria-label="הרכב"><button type="button" data-v="start" aria-pressed="${view==='start'}">הרכב פותח</button><button type="button" data-v="sub" aria-pressed="${view==='sub'}">מחליפים</button></div>
-  <div class="cards">${[...list].sort((a,b)=>b.r-a.r).map(p=>`<div class="pc">${shirt(p.n)}<div><b>${esc(p.name)}</b><small>${esc(p.pos)}${p.sub?' · נכנס בדקה '+esc(p.sub):''}</small><small>${esc(p.note)}</small></div><div class="rt ${cls(p.r)}">${esc(p.r)}</div></div>`).join('')}</div>
+  <div class="cards">${[...list].sort((a,b)=>b.r-a.r).map(p=>`<div class="pc">${shirt(p.n)}<div><b>${PL(p.name)}</b><small>${esc(p.pos)}${p.sub?' · נכנס בדקה '+esc(p.sub):''}</small><small>${esc(p.note)}</small></div><div class="rt ${cls(p.r)}">${esc(p.r)}</div></div>`).join('')}</div>
   <p class="src">${esc(g.ratings_source||'')}</p>`;
 }
 function king(title,icon,rows,unit){
   if(!rows?.length)return '';
   const top=rows[0].v,leaders=rows.filter(r=>r.v===top),mx=top||1;
   return `<div class="king"><h3>${icon}${esc(title)}</h3>
-  <div class="crown"><div><small>${leaders.length>1?'שווים במקום הראשון':'במקום הראשון'}</small><br><b>${leaders.map(r=>esc(r.name)).join(' ו')}</b></div><div class="n">${esc(top)}<small>${esc(unit)}</small></div></div>
-  ${rows.slice(leaders.length,8).map(r=>`<div class="bar"><span class="rk">${rankOf(rows,r.v)}</span><span>${esc(r.name)}</span><i style="width:${r.v/mx*100}%"></i><b>${esc(r.v)}</b></div>`).join('')}</div>`;
+  <div class="crown"><div><small>${leaders.length>1?'שווים במקום הראשון':'במקום הראשון'}</small><br><b>${leaders.map(r=>PL(r.name)).join(' ו')}</b></div><div class="n">${esc(top)}<small>${esc(unit)}</small></div></div>
+  ${rows.slice(leaders.length,8).map(r=>`<div class="bar"><span class="rk">${rankOf(rows,r.v)}</span><span>${PL(r.name)}</span><i style="width:${r.v/mx*100}%"></i><b>${esc(r.v)}</b></div>`).join('')}</div>`;
 }
 const CARD='<svg viewBox="0 0 32 32" aria-hidden="true"><rect x="9" y="4" width="15" height="22" rx="2.5" fill="#ffd23f" stroke="#7a5d00" stroke-width="1.5" transform="rotate(10 16 15)"/></svg>';
 const STAR='<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3l3.9 8 8.8 1.2-6.4 6.1 1.6 8.7L16 22.8 8.1 27l1.6-8.7-6.4-6.1 8.8-1.2z" fill="#ffd23f" stroke="#7a5d00" stroke-width="1.3"/></svg>';
@@ -250,16 +289,16 @@ const rankOf=(rows,v,lowBetter)=>1+rows.filter(r=>lowBetter?r.v<v:r.v>v).length;
 function lking(title,icon,rows,unit,extra){
   if(!rows?.length)return '';
   const top=rows[0].v,leaders=rows.filter(r=>r.v===top).slice(0,3),mx=top||1;
-  const nm=r=>`${esc(r.name)}<small>${esc(r.team)}${extra?' · '+esc(extra(r)):''}</small>`;
+  const nm=r=>`${PL(r.name,r.team)}<small>${TM(r.team)}${extra?' · '+esc(extra(r)):''}</small>`;
   const head=`<div class="king"><h3>${icon}${esc(title)}</h3>
-  <div class="crown"><div><small>${leaders.length>1?'שווים במקום הראשון':'במקום הראשון'}</small><br><b>${leaders.map(r=>r.team===ME?`<span class="us">${esc(r.name)}</span>`:esc(r.name)).join(' ו')}</b><span class="tm2">${esc([...new Set(leaders.map(r=>r.team))].join(', '))}${extra&&leaders.length===1?' · '+esc(extra(leaders[0])):''}</span></div><div class="n">${esc(top)}<small>${esc(unit)}</small></div></div>`;
+  <div class="crown"><div><small>${leaders.length>1?'שווים במקום הראשון':'במקום הראשון'}</small><br><b>${leaders.map(r=>r.team===ME?`<span class="us">${PL(r.name,r.team)}</span>`:PL(r.name,r.team)).join(' ו')}</b><span class="tm2">${[...new Set(leaders.map(r=>r.team))].map(t=>TM(t)).join(', ')}${extra&&leaders.length===1?' · '+esc(extra(leaders[0])):''}</span></div><div class="n">${esc(top)}<small>${esc(unit)}</small></div></div>`;
   const shown=rows.slice(leaders.length,6),bar=r=>`<div class="bar ${r.team===ME?'hf':''}"><span class="rk">${rankOf(rows,r.v)}</span><span>${nm(r)}</span><i style="width:${r.v/mx*100}%"></i><b>${esc(r.v)}</b></div>`;
   const ours=[...leaders,...shown].some(r=>r.team===ME)?null:rows.find(r=>r.team===ME);
   return `${head}${shown.map(r=>bar(r)).join('')}${ours?`<div class="gap">⋯</div>${bar(ours)}`:''}</div>`;
 }
 function tbox(title,icon,sub,rows,lowBetter){
   const top=rows.slice(0,3),ours=top.some(r=>r.team===ME)?null:rows.find(r=>r.team===ME);
-  const row=r=>`<div class="trow ${r.team===ME?'hf':''}"><span>${rankOf(rows,r.v,lowBetter)}</span><span>${esc(r.team)}</span><b>${esc(r.v)}</b></div>`;
+  const row=r=>`<div class="trow ${r.team===ME?'hf':''}"><span>${rankOf(rows,r.v,lowBetter)}</span><span>${TM(r.team)}</span><b>${esc(r.v)}</b></div>`;
   return `<div class="tbox"><h3>${icon}${esc(title)}</h3><p>${esc(sub)}</p>${top.map(row).join('')}${ours?`<div class="gap">⋯</div>${row(ours)}`:''}</div>`;
 }
 function leagueKings(){
@@ -277,13 +316,13 @@ function games(){
   const p=played(),last=p.slice(-6).reverse(),nx=upcoming().slice(0,3);
   return `<h2>משחקים</h2><p class="sub">הכושר ב־5 המשחקים האחרונים (מהחדש לישן) · ליגה וגביעים</p>
   <div class="form">${p.slice(-5).reverse().map(f=>{const r=wdl(f);return `<span class="wl ${r}" title="${esc(WDL[r])}">${short[r]}</span>`}).join('')}</div>
-  <div class="games">${nx.map(f=>{const s=side(f);return `<div class="gm"><span class="wl N">${s.home?'ב':'ח'}</span><div><b>${esc(s.home?'נגד '+s.opp+' בבית':'נגד '+s.opp+' בחוץ')}</b><small>${esc(dayLong(f.iso))} · ${esc(f.time)} · ${rd(f)}</small></div><span></span></div>`}).join('')}
-  ${last.map(f=>{const s=side(f),r=wdl(f);return `<div class="gm"><span class="wl ${r}">${short[r]}</span><div><b>${esc(s.home?'נגד '+s.opp+' בבית':'נגד '+s.opp+' בחוץ')} <span class="sc2">${esc(s.them)}:${esc(s.us)}</span></b><small>${esc(dayLong(f.iso))} · ${rd(f)}</small></div><a class="yt" href="${esc(yt(f))}" target="_blank" rel="noopener">${PLAY}תקציר</a></div>`}).join('')}</div>`;
+  <div class="games">${nx.map(f=>{const s=side(f);return `<div class="gm"><span class="wl N">${s.home?'ב':'ח'}</span><div><b>נגד ${TM(s.opp)} ${s.home?'בבית':'בחוץ'}</b><small>${esc(dayLong(f.iso))} · ${esc(f.time)} · ${rd(f)}</small></div><span></span></div>`}).join('')}
+  ${last.map(f=>{const s=side(f),r=wdl(f);return `<div class="gm"><span class="wl ${r}">${short[r]}</span><div><b>נגד ${TM(s.opp)} ${s.home?'בבית':'בחוץ'} <span class="sc2">${esc(s.them)}:${esc(s.us)}</span></b><small>${esc(dayLong(f.iso))} · ${rd(f)}</small></div><a class="yt" href="${esc(yt(f))}" target="_blank" rel="noopener">${PLAY}תקציר</a></div>`}).join('')}</div>`;
 }
 function table(){
   const t=D.table||[];
   return `<h2>הטבלה</h2><p class="sub">ליגת העל · אחרי ${esc(t[0]?.p)} משחקים</p>
-  <div class="scroll"><table><thead><tr><th>#</th><th>קבוצה</th><th>משחקים</th><th>הפרש</th><th>נקודות</th></tr></thead><tbody>${t.map(r=>`<tr class="${r.team===ME?'us':''}"><td><span class="posn">${esc(r.pos)}</span></td><td>${esc(r.team)}</td><td>${esc(r.p)}</td><td><bdi dir="ltr">${r.gf-r.ga>0?'+':''}${esc(r.gf-r.ga)}</bdi></td><td class="pts">${esc(r.pts)}</td></tr>`).join('')}</tbody></table></div>
+  <div class="scroll"><table><thead><tr><th>#</th><th>קבוצה</th><th>משחקים</th><th>הפרש</th><th>נקודות</th></tr></thead><tbody>${t.map(r=>`<tr class="${r.team===ME?'us':''}"><td><span class="posn">${esc(r.pos)}</span></td><td>${TM(r.team)}</td><td>${esc(r.p)}</td><td><bdi dir="ltr">${r.gf-r.ga>0?'+':''}${esc(r.gf-r.ga)}</bdi></td><td class="pts">${esc(r.pts)}</td></tr>`).join('')}</tbody></table></div>
   ${(D.table_notes||[]).map(n=>`<p class="src">${esc(n)}</p>`).join('')}`;
 }
 function render(){
@@ -329,6 +368,72 @@ async function load(){
   setTimeout(()=>{b.classList.remove('spin');b.disabled=false},Math.max(0,600-(Date.now()-t0)));
 }
 document.getElementById('refresh').addEventListener('click',load);
+// ---- details sheet: tap a player or a team ----
+let PJ=null,PJp=null;
+const pj=()=>PJp||(PJp=fetch('players.json?t='+Math.floor(Date.now()/600000),{cache:'no-store'}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(j=>PJ=j).catch(e=>{PJp=null;throw e}));
+const sheet=document.getElementById('sheet');
+const initials=n=>n.split(' ').filter(Boolean).slice(0,2).map(w=>w[0]).join('');
+const age=b=>{const d=new Date(b),n=new Date();let a=n.getFullYear()-d.getFullYear();if(n.getMonth()<d.getMonth()||(n.getMonth()===d.getMonth()&&n.getDate()<d.getDate()))a--;return a};
+const ddmmyy=b=>{const [y,m,d]=b.split('-');return `${+d}.${+m}.${y}`};
+const yr=c=>{const m=c.match(/\d{2}(\d{2})\/(\d{2})/);return m?m[1]+'/'+m[2]:''};
+const sum=(ss,k)=>ss.reduce((a,s)=>a+(s[k]||0),0);
+const apps=s=>(s.start||0)+(s.sub||0);
+function openSheet(head,body){
+  sheet.innerHTML=`<div class="sh-top">${head}<button type="button" class="sh-x" aria-label="סגירה">✕</button></div><div class="sh-body">${body}</div>`;
+  if(!sheet.open){sheet.showModal();history.pushState({sheet:1},'')}
+  sheet.scrollTop=0;sheet.querySelector('.sh-x').focus({preventScroll:true});
+}
+sheet.addEventListener('close',()=>{if(history.state?.sheet)history.back()});
+addEventListener('popstate',()=>{if(sheet.open)sheet.close()});
+sheet.addEventListener('click',e=>{if(e.target===sheet||e.target.closest('.sh-x'))sheet.close()});
+function tiles(list){return `<div class="tiles">${list.map(([v,l])=>`<div><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('')}</div>`}
+function playerSheet(name,team){
+  const J=PJ,id=J.index[team+'|'+name]??J.index[name],p=id!=null&&J.players[id];
+  const rt=team===ME&&D.game?.ratings?.find(r=>r.name===name);
+  const num=rt&&rt.n!==''&&rt.n!=null?rt.n:null;
+  const av=`<div class="av">${num!=null?shirt(num):esc(initials(name))}</div>`;
+  if(!p)return openSheet(`${av}<div><h2>${esc(name)}</h2><small>${TM(team)}</small></div>`,`<p>עוד אין לנו פרטים על השחקן הזה. הם מתעדכנים פעם ביום.</p>`);
+  const S=J.season||'2026/27',cur=p.seasons.filter(s=>s.comp.includes(S)),past=p.seasons.filter(s=>!s.comp.includes(S));
+  const facts=[p.born&&['גיל',`${age(p.born)} (נולד ב־${ddmmyy(p.born)})`],num!=null&&['מספר חולצה',num]].filter(Boolean);
+  let body=`<ul class="facts">${facts.map(([k,v])=>`<li>${esc(k)}: <b>${esc(v)}</b></li>`).join('')}</ul>`;
+  if(rt)body+=`<h3>במשחק האחרון</h3><ul class="facts"><li>ציון: <b>${esc(rt.r)}</b></li><li>${esc(rt.note)}</li>${rt.sub?`<li>נכנס בדקה <b>${esc(rt.sub)}</b></li>`:''}</ul>`;
+  body+=`<h3>העונה ${esc(S)}</h3>`+(cur.length?tiles([[sum(cur,'g'),'שערים'],[sum(cur,'a'),'בישולים'],[sum(cur,'start')+sum(cur,'sub'),'משחקים'],[sum(cur,'min'),'דקות']])
+    +`<ul class="facts" style="margin-top:8px"><li>בהרכב: <b>${sum(cur,'start')}</b></li><li>נכנס כמחליף: <b>${sum(cur,'sub')}</b></li><li>צהובים: <b>${sum(cur,'y')}</b></li><li>אדומים: <b>${sum(cur,'r')}</b></li></ul>`
+    +(cur.length>1?`<table class="mini" style="margin-top:8px"><thead><tr><th>מפעל</th><th>משחקים</th><th>שערים</th><th>בישולים</th></tr></thead><tbody>${cur.map(s=>`<tr><td>${esc(s.comp.replace(' '+S,''))}</td><td>${apps(s)}</td><td>${s.g||0}</td><td>${s.a||0}</td></tr>`).join('')}</tbody></table>`:'')
+    :`<p class="sub">עוד לא שיחק העונה.</p>`);
+  if(past.length){
+    const all=p.seasons;
+    body+=`<h3>קריירה</h3>`+tiles([[sum(all,'g'),'שערים'],[sum(all,'a'),'בישולים'],[all.reduce((a,s)=>a+apps(s),0),'משחקים'],[new Set(all.map(s=>s.team)).size,'קבוצות']])
+      +`<table class="mini" style="margin-top:8px"><thead><tr><th>עונה</th><th>קבוצה</th><th>מפעל</th><th>מש׳</th><th>שע׳</th><th>ביש׳</th></tr></thead><tbody>${all.map(s=>`<tr class="${s.comp.includes(S)?'now':''}"><td>${esc(yr(s.comp))}</td><td>${TM(s.team)}</td><td>${esc(s.comp.replace(/\s*\d{4}\/\d{2}.*$/,'').replace('ליגת העל','ליגה'))}</td><td>${apps(s)}</td><td>${s.g||0}</td><td>${s.a||0}</td></tr>`).join('')}</tbody></table>`;
+  }
+  body+=`<p class="note">הנתונים מוואלה ספורט: ליגת העל וגביעי ישראל שוואלה מכסה. בלי משחקים באירופה ובנבחרת.</p><a class="btn w" href="https://sports.walla.co.il/entity/${esc(p.id)}" target="_blank" rel="noopener">לעמוד של ${esc(p.name)} בוואלה</a>`;
+  openSheet(`${av}<div><h2>${esc(p.name)}</h2><small>${esc(p.pos||'')}${p.pos?' · ':''}${TM(p.team||team)}</small></div>`,body);
+}
+function teamSheet(name){
+  const J=PJ,t=J.teams?.[name]||{},row=(D.table||[]).find(r=>r.team===name);
+  let body='';
+  if(row)body+=tiles([[row.pos,'מקום'],[row.pts,'נקודות'],[row.gf,'הבקיעה'],[row.ga,'ספגה']]);
+  const facts=[row&&['ניצחונות',row.w],row&&['תיקו',row.d],row&&['הפסדים',row.l],t.coach&&['מאמן',t.coach],t.stadium&&['מגרש',t.stadium]].filter(Boolean);
+  if(facts.length)body+=`<ul class="facts" style="margin-top:10px">${facts.map(([k,v])=>`<li>${esc(k)}: <b>${esc(v)}</b></li>`).join('')}</ul>`;
+  if(t.titles?.length)body+=`<h3>תארים</h3><div class="chips">${t.titles.map(x=>`<span class="chip">🏆 ${esc(x.name)}: ${esc(x.n)} <small>(אחרון ${esc(x.last)})</small></span>`).join('')}</div>`;
+  if(t.recent?.length)body+=`<h3>משחקים אחרונים בליגה</h3><div class="rows">${[...t.recent].reverse().map(g=>{const r=g.us>g.them?'W':g.us<g.them?'L':'D';return `<div><span class="wl ${r}">${short[r]}</span><span>נגד ${TM(g.opp)} ${g.home?'בבית':'בחוץ'} <b class="sc2">${esc(g.them)}:${esc(g.us)}</b></span></div>`}).join('')}</div>`;
+  if(t.next)body+=`<h3>המשחק הבא</h3><p>נגד ${TM(t.next.opp)} ${t.next.home?'בבית':'בחוץ'} · ${esc(t.next.date.slice(0,5).replace('/','.'))} · ${esc(t.next.time)}</p>`;
+  if(name!==ME){
+    const vs=(D.fixtures||[]).filter(f=>f.home===name||f.away===name);
+    if(vs.length)body+=`<h3>מול מכבי חיפה העונה</h3><div class="rows">${vs.map(f=>{if(!('hg' in f))return `<div><span class="wl N">${f.home===ME?'ב':'ח'}</span><span>${esc(dayLong(f.iso))} · ${esc(f.time)} · ${rd(f)}</span></div>`;const r=wdl(f),s=side(f);return `<div><span class="wl ${r}">${short[r]}</span><span>חיפה ${s.home?'בבית':'בחוץ'} <b class="sc2">${esc(s.them)}:${esc(s.us)}</b> · ${rd(f)}</span></div>`}).join('')}</div><p class="note">ניצחון/תיקו/הפסד מהצד של מכבי חיפה</p>`;
+  }
+  if(t.squad){body+=`<h3>הסגל</h3>`+Object.entries(t.squad).map(([g,ps])=>`<div><b>${esc(g)}</b><div class="sq">${ps.map(x=>J.index[name+'|'+x.name]!=null||(name===ME&&J.index[x.name]!=null)?PL(x.name,name):`<span>${esc(x.name)}</span>`).join(' · ')}</div></div>`).join('');
+    if(name!==ME)body+=`<p class="note">אפשר ללחוץ על שחקנים שמופיעים בדירוגי הליגה.</p>`}
+  if(t.id)body+=`<a class="btn w" href="https://sports.walla.co.il/team/${esc(t.id)}" target="_blank" rel="noopener">לעמוד של ${esc(name)} בוואלה</a>`;
+  openSheet(`<div class="av">${esc(initials(name))}</div><div><h2>${esc(name)}</h2><small>${row?`מקום ${esc(row.pos)} בליגת העל`:''}</small></div>`,body||'<p>אין עוד פרטים על הקבוצה.</p>');
+}
+document.addEventListener('click',async e=>{
+  const b=e.target.closest('.lnk');if(!b)return;
+  e.preventDefault();
+  try{await pj()}catch(err){openSheet(`<div><h2>${esc(b.textContent)}</h2></div>`,'<p>לא הצלחתי לטעון את הפרטים. נסו שוב.</p>');return}
+  if(b.dataset.team!=null)teamSheet(b.dataset.team);else playerSheet(b.dataset.p,b.dataset.t||ME);
+});
+
 // anonymous visit counting with GoatCounter (no cookies, no personal data)
 const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 function gc(path,title,event,tries=0){
