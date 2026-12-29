@@ -262,30 +262,45 @@ def auto_game(facts, report):
     sq = facts.get('squad', {})
     goals = []
     for g in (facts.get('last') or {}).get('goals', {}).get(TEAM, []):
-        m = re.match(r'\((\d+)\)\s*(.+)', g)
-        m2 = re.match(r'(.+?)\s*\((\d+)\)\s*$', g)  # cup reports: 'name (59)'
-        if m:
-            goals.append(dict(min=m.group(1), name=who(m.group(2), sq)[0], assist=''))
-        elif m2:
-            goals.append(dict(min=m2.group(2), name=who(m2.group(1), sq)[0], assist=''))
-    # who set up each goal, from the live lines: '0:1 למכבי חיפה! ... לאחר הרמה של סייף'
+        g = html.unescape(g)
+        # '(39) אזולאי', '(73, פנדל) לוי', '(20, גול עצמי) מוקטו-מוסונדה', cup reports: 'שטייפמן (59)'
+        m = re.match(r'\((\d+)(?:,\s*([^)]*))?\)\s*(.+)', g) or re.match(r'(.+?)\s*\((\d+)(?:,\s*([^)]*))?\)\s*$', g)
+        if not m:
+            continue
+        mn, kind, who_ = (m.group(1), m.group(2), m.group(3)) if g.startswith('(') else (m.group(2), m.group(3), m.group(1))
+        kind = (kind or '').strip()
+        if 'עצמי' in kind:
+            goals.append(dict(min=mn, name=f'גול עצמי של {who_.strip()}', assist='', own=True))
+        else:
+            goals.append(dict(min=mn, name=who(who_, sq)[0] + (' (פנדל)' if 'פנדל' in kind else ''), assist='', pen='פנדל' in kind))
+    # who set up each goal, from the live line that names the scorer: '1:3 למכבי חיפה! לוסקי קיבל כדור מאזולאי'
     glines = [x for x in lines if re.match(r'^\d+:\d+ ל' + TEAM + '!', x)]
-    for g, x in zip(goals, glines):
+    for g in goals:
+        if g.get('own') or g.get('pen'):
+            continue
+        sur = g['name'].split(' ')[-1]
+        x = next((x for x in glines if sur in x), None)
+        if not x:
+            continue
         m = (re.search(r'(?:הרמה|מסירה|הגבהה|בישול|כדור עומק|הנחה|מסירת עומק) של ([^\s,.]+(?: [^\s,.]+)?)', x)
-             or re.search(r'([^\s,.:!]+) (?:הרים|מסר|השאיר ל|בישל|הגביה|הניח ל)', x))
+             or re.search(r'כדור מ([^\s,.]+)', x)
+             or re.search(r'([^\s,.:!]+)(?: המחליף)? (?:הרים|מסר|השאיר ל|בישל|הגביה|הניח ל|שלח את)', x))
         if m:
-            for cand in (m.group(1), m.group(1).split(' ')[0]):
+            c = m.group(1)
+            for cand in (c, c.split(' ')[0], c[1:] if c[:1] in 'וה' else c):
                 name, pos = who(cand, sq)
                 if pos and name != g['name']:
                     g['assist'] = name
                     break
+    for g in goals:
+        g.pop('own', None), g.pop('pen', None)
     made = {}
     for g in goals:
         if g['assist']:
             made[g['assist']] = made.get(g['assist'], 0) + 1
     scored = {}
     for g in goals:
-        scored[g['name']] = scored.get(g['name'], 0) + 1
+        scored[g['name'].replace(' (פנדל)', '')] = scored.get(g['name'].replace(' (פנדל)', ''), 0) + 1
     start, bench = lineup(lines)
     ratings = []
     for shirt, short in start + bench:
@@ -408,7 +423,23 @@ def due(data, now=None):
     return False
 
 
+def plan(data, now=None):
+    """For the game-day watcher: 'now' when a game has just ended, else the seconds until the
+    next game's result is due (if that is within 20 hours), else 'none'."""
+    now = now or datetime.datetime.now(datetime.timezone.utc)
+    if due(data, now):
+        return 'now'
+    d = json.load(open(data, encoding='utf-8'))
+    waits = [(datetime.datetime.fromisoformat(f['iso']) - now).total_seconds() + 105 * 60
+             for f in d.get('fixtures', []) if 'hg' not in f]
+    waits = [w for w in waits if 0 < w <= 20 * 3600]
+    return str(int(min(waits)) + 30) if waits else 'none'
+
+
 if __name__ == '__main__':
+    if sys.argv[1:2] == ['--plan']:
+        print(plan(sys.argv[2]))
+        sys.exit(0)
     if sys.argv[1:2] == ['--due']:  # exit 0 when a game has just ended
         sys.exit(0 if due(sys.argv[2]) else 1)
     main(sys.argv[1] if len(sys.argv) > 1 else '.', sys.argv[2] if len(sys.argv) > 2 else None)

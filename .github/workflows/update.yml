@@ -3,40 +3,55 @@ name: עדכון בוקר
 on:
   schedule:
     - cron: '40 1 * * *'    # morning: 03:40 Israel in winter (04:40 in summer), ready before 05:30
-    - cron: '15 18 * * *'   # evening: 20:15 Israel in winter, after afternoon games (like cup games at 17:30)
-    - cron: '30 21 * * *'   # night: 23:30 Israel in winter (00:30 in summer), after evening games
-    - cron: '5,35 10-22 * * *' # every half hour: does real work only from ~2h after a kick-off
-  workflow_dispatch:        # "Run workflow" button for a manual refresh
+    - cron: '15 18 * * *'   # evening: 20:15 Israel in winter
+    - cron: '30 21 * * *'   # night: 23:30 Israel in winter (00:30 in summer)
+    - cron: '5,35 10-22 * * *' # backup: GitHub skips many of these, the game-day watcher below does the real work
+  workflow_dispatch:
+    inputs:
+      watch_only:
+        description: 'Only keep watching for the game result (used by the watcher itself)'
+        required: false
+        default: 'no'
 
 permissions:
   contents: write
+  actions: write   # the watcher starts its own next run when it nears GitHub's 6-hour limit
+
+concurrency:
+  group: update
+  cancel-in-progress: false
 
 jobs:
   update:
     runs-on: ubuntu-latest
+    timeout-minutes: 355
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Is a game just over?
-        id: due
-        run: |
-          if [ "${{ github.event.schedule }}" != '5,35 10-22 * * *' ] || python3 -I update.py --due data.json; then
-            echo "go=yes" >> "$GITHUB_OUTPUT"
-          else
-            echo "No game just ended, nothing to do"
-          fi
-      - name: Collect data from Walla
-        if: steps.due.outputs.go == 'yes'
-        run: |
-          mkdir -p /tmp/out
-          python3 -I update.py /tmp/out data.json
-      - name: Save data.json
-        if: steps.due.outputs.go == 'yes'
+      - name: Git identity
         run: |
           git config user.name "maccabi-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data.json
-          git commit -m "עדכון נתונים $(TZ=Asia/Jerusalem date +%d.%m.%Y)" || echo "no changes"
-          git push
+      - name: Regular update
+        if: github.event.schedule != '5,35 10-22 * * *' && inputs.watch_only != 'yes'
+        run: ./save.sh
+      - name: Game-day watcher (updates every half hour once a game ends)
+        run: |
+          deadline=$(( $(date +%s) + 340*60 ))
+          while true; do
+            git pull -q --rebase origin main || true
+            p=$(python3 -I update.py --plan data.json)
+            echo "plan: $p"
+            [ "$p" = none ] && break
+            if [ "$p" = now ]; then ./save.sh || true; wait=1800; else wait=$p; fi
+            if [ $(( $(date +%s) + wait )) -ge $deadline ]; then
+              echo "near the time limit, handing over to a new run"
+              gh workflow run update.yml --ref main -f watch_only=yes
+              break
+            fi
+            sleep $wait
+          done
