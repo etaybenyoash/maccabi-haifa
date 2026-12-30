@@ -403,11 +403,61 @@ def main(out, data=None):
         og = old.get('game') or {}
         # keep a game already written for this match, unless it was built while the match was still on
         # automatic games are rebuilt on every run, so later runs pick up a fuller report
-        auto = (og.get('ratings_source') or '').startswith('ציון אוטומטי')
+        auto = og.get('auto') or (og.get('ratings_source') or '').startswith(('ציון אוטומטי', 'ציונים של כתבי ONE'))
         keep = og.get('for_link') == last['link'] and og.get('final', True) and not auto
-        game = og if keep else auto_game(facts, report)
+        game = og if keep else with_one(auto_game(facts, report), played[-1])
         json.dump(dict(facts, game=game), open(data, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
         print('game:', 'kept' if keep else 'new automatic')
+
+
+def with_one(game, fx):
+    """Use the ratings of ONE's reporters when ONE has them; otherwise keep the automatic ones."""
+    game['auto'] = True
+    try:
+        import importlib.util, os
+        spec = importlib.util.spec_from_file_location('one', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'one.py'))
+        one = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(one)
+        got = one.game_ratings(fx['date'])
+    except Exception as e:
+        print('ONE ratings skipped:', e)
+        return game
+    rated = [p for p in (got or {}).get('players', []) if p['r'] is not None]
+    if len(rated) < 7:
+        print('ONE ratings: not there yet')
+        return game
+    used = set()
+    for e in game['ratings']:
+        best, sc = None, 0
+        for p in got['players']:
+            if p['one'] in used:
+                continue
+            v = one.similar(e['name'], p['name']) + (0.3 if e.get('n') not in ('', None) and e.get('n') == p.get('shirt') else 0)
+            if v > sc:
+                best, sc = p, v
+        if not best or sc < 0.75:
+            e['r'] = None
+            continue
+        used.add(best['one'])
+        if best['r'] is None:
+            e['r'] = None  # ONE rates the players who played enough; the rest get no grade
+        else:
+            e['auto_r'] = e['r']  # breaks ties for player of the match
+            e['r'] = best['r']
+            if best['text']:
+                e['note'] = best['text']
+        if e.get('n') in ('', None) and best.get('shirt'):
+            e['n'] = best['shirt']
+    game['ratings'] = [e for e in game['ratings'] if e['r'] is not None] + [e for e in game['ratings'] if e['r'] is None]
+    good = [e for e in game['ratings'] if e['r'] is not None]
+    if good:
+        game['mvp'] = max(good, key=lambda e: (e['r'], e.get('auto_r', 0)))['n']
+    game['ratings_source'] = 'ציונים של כתבי ONE · מחליפים שלא קיבלו ציון מופיעים בלי ציון'
+    game['one'] = got['match']
+    if got.get('formation'):
+        game['formation'] = got['formation']
+    print(f'ONE ratings: {len(good)} players')
+    return game
 
 
 def due(data, now=None):
